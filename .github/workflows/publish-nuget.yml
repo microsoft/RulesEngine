@@ -90,7 +90,7 @@ jobs:
             --filename "RulesEngine-${VERSION}.cdx.json" \
             --output-format Json \
             --configuration Release \
-            --exclude-dev \
+            --exclude-filter "Microsoft.SourceLink.GitHub" \
             --set-name RulesEngine \
             --set-version "$VERSION" \
             --set-type Library
