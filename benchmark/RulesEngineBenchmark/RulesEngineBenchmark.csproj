@@ -5,6 +5,14 @@
     <TargetFrameworks>net6.0;net8.0;net9.0;net10.0</TargetFrameworks>
   </PropertyGroup>
 
+  <PropertyGroup Label="DependencyPinning">
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+  </PropertyGroup>
+  <!-- In CI a restore must match packages.lock.json exactly; locally it can still update the file. -->
+  <PropertyGroup Condition="'$(CI)' == 'true'">
+    <RestoreLockedMode>true</RestoreLockedMode>
+  </PropertyGroup>
+
   <ItemGroup>
     <PackageReference Include="BenchmarkDotNet" Version="0.14.0" />
     <!--<PackageReference Include="RulesEngine" Version="3.0.2" />-->

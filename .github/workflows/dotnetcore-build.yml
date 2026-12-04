@@ -24,7 +24,7 @@ jobs:
           10.0.x
     
     - name: Install dependencies
-      run: dotnet restore RulesEngine.sln
+      run: dotnet restore RulesEngine.sln --locked-mode
     
     - name: Build
       run: dotnet build RulesEngine.sln --configuration Release --no-restore

@@ -1,0 +1,11 @@
+# OSV-Scanner configuration (demo projects), also used by the OpenSSF Scorecard "Vulnerabilities" check.
+# https://google.github.io/osv-scanner/configuration/
+
+# SQLitePCLRaw.lib.e_sqlite3 (CVE-2025-6965, the bundled SQLite) has no patched release: the advisory covers every
+# version up to the latest, 2.1.11. It is only a transitive dependency of the two demo applications
+# (Microsoft.EntityFrameworkCore.Sqlite), which are not part of the shipped RulesEngine NuGet package.
+# The library has no dependency on SQLite. Revisit when a fixed SQLitePCLRaw release is published.
+[[IgnoredVulns]]
+id = "GHSA-2m69-gcr7-jv3q"
+ignoreUntil = 2027-06-01
+reason = "No fixed version exists. Demo-only transitive dependency; not shipped in the RulesEngine package."

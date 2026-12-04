@@ -43,6 +43,10 @@ To run the tests for a single target framework:
 dotnet test test/RulesEngine.UnitTest/RulesEngine.UnitTest.csproj --framework net8.0
 ```
 
+### Dependencies and lock files
+
+Every project has a committed `packages.lock.json`, and CI restores in locked mode (`dotnet restore --locked-mode`), so a build only ever uses the exact packages, with the exact content hashes, that were reviewed. If you add, remove or update a package, run `dotnet restore RulesEngine.sln` locally and commit the changed `packages.lock.json` files with your change. If CI fails with `NU1004` (the lock file is out of date), run `dotnet restore RulesEngine.sln --force-evaluate` and commit the result. This also applies to Dependabot pull requests that only changed a project file. The lock files are also scanned for known vulnerabilities (OpenSSF Scorecard uses [OSV](https://osv.dev)); an advisory that has no fix and does not affect the shipped package is recorded with a reason in an `osv-scanner.toml` next to the lock file (see `demo/DemoApp`).
+
 ### Coverage
 
 CI fails when line coverage drops below **94%**. To check it locally after running the tests with the coverage collector:
@@ -80,6 +84,7 @@ dotnet run --project benchmark/RulesEngineBenchmark/RulesEngineBenchmark.csproj 
 - Regression tests for a reported problem are named `Issue<number>Test.cs`.
 - JSON fixtures go in `test/RulesEngine.UnitTest/TestData` and must be listed in the test project so they are copied to the output directory.
 - New or changed behavior needs a test that fails without the change.
+- [`PropertyBasedTests.cs`](test/RulesEngine.UnitTest/PropertyBasedTests.cs) uses [FsCheck](https://fscheck.github.io/FsCheck/) to fuzz the engine with random rules, workflows and inputs. If it fails, the output names the failing input and a seed; replay it with `[Property(Replay = "<seed>")]` on the failing test, fix the engine (or, if the input is genuinely invalid, the property), and add a regular regression test.
 
 ## Documentation
 
@@ -98,4 +103,4 @@ Write clear, imperative commit and pull request titles that reference the issue 
 
 ## Releases
 
-Maintainers publish releases; contributors do not need to bump versions. See [GOVERNANCE.md](GOVERNANCE.md) for how releases are made.
+Maintainers publish releases; contributors do not need to bump versions. See [GOVERNANCE.md](GOVERNANCE.md) for how releases are made, signed and verified.

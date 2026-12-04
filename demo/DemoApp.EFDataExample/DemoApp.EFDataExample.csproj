@@ -6,6 +6,14 @@
     <AssemblyName>DemoApp.EFDataExample</AssemblyName>
   </PropertyGroup>
 
+  <PropertyGroup Label="DependencyPinning">
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+  </PropertyGroup>
+  <!-- In CI a restore must match packages.lock.json exactly; locally it can still update the file. -->
+  <PropertyGroup Condition="'$(CI)' == 'true'">
+    <RestoreLockedMode>true</RestoreLockedMode>
+  </PropertyGroup>
+
   <ItemGroup>
     <PackageReference Include="Microsoft.EntityFrameworkCore" Version="9.0.7" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="9.0.7" />
