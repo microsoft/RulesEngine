@@ -132,6 +132,10 @@ https://alexreich.github.io/RulesEngineEditor
 #### With Sample Data
 https://alexreich.github.io/RulesEngineEditor/demo
 
+## Maintainers
+
+RulesEngine is maintained by [Purunjay Bhal](https://github.com/bhalpurunjay) and [Yogesh Prajapati](https://github.com/YogeshPraj). See [MAINTAINERS.md](https://github.com/microsoft/RulesEngine/blob/main/MAINTAINERS.md), [GOVERNANCE.md](https://github.com/microsoft/RulesEngine/blob/main/GOVERNANCE.md) and [CONTRIBUTING.md](https://github.com/microsoft/RulesEngine/blob/main/CONTRIBUTING.md).
+
 ## Contributing
 
 This project welcomes contributions and suggestions.  Most contributions require you to agree to a
