@@ -32,6 +32,7 @@ namespace RulesEngine
         /// Initializes a new instance of the <see cref="RuleCompiler"/> class.
         /// </summary>
         /// <param name="expressionBuilderFactory">The expression builder factory.</param>
+        /// <param name="reSettings">The engine settings.</param>
         /// <exception cref="ArgumentNullException">expressionBuilderFactory</exception>
         internal RuleCompiler(RuleExpressionBuilderFactory expressionBuilderFactory, ReSettings reSettings)
         {
@@ -42,10 +43,10 @@ namespace RulesEngine
         /// <summary>
         /// Compiles the rule
         /// </summary>
-        /// <typeparam name="T"></typeparam>
-        /// <param name="rule"></param>
-        /// <param name="input"></param>
-        /// <param name="ruleParam"></param>
+        /// <param name="rule">The rule.</param>
+        /// <param name="ruleExpressionType">The expression type of the rule.</param>
+        /// <param name="ruleParams">The inputs the rule can refer to.</param>
+        /// <param name="globalParams">The workflow's global parameters, evaluated lazily.</param>
         /// <returns>Compiled func delegate</returns>
         internal RuleFunc<RuleResultTree> CompileRule(Rule rule, RuleExpressionType ruleExpressionType, RuleParameter[] ruleParams, Lazy<RuleExpressionParameter[]> globalParams)
         {
@@ -77,9 +78,8 @@ namespace RulesEngine
         /// Gets the expression for rule.
         /// </summary>
         /// <param name="rule">The rule.</param>
-        /// <param name="typeParameterExpressions">The type parameter expressions.</param>
-        /// <param name="ruleInputExp">The rule input exp.</param>
-        /// <returns></returns>
+        /// <param name="ruleParams">The inputs the rule can refer to.</param>
+        /// <returns>A delegate that evaluates the rule, including its local parameters.</returns>
         private RuleFunc<RuleResultTree> GetDelegateForRule(Rule rule, RuleParameter[] ruleParams)
         {
             var scopedParamList = GetRuleExpressionParameters(rule.RuleExpressionType, rule?.LocalParams, ruleParams);
@@ -145,10 +145,8 @@ namespace RulesEngine
         /// Builds the expression.
         /// </summary>
         /// <param name="rule">The rule.</param>
-        /// <param name="typeParameterExpressions">The type parameter expressions.</param>
-        /// <param name="ruleInputExp">The rule input exp.</param>
-        /// <returns></returns>
-        /// <exception cref="InvalidOperationException"></exception>
+        /// <param name="ruleParams">The inputs the rule can refer to.</param>
+        /// <returns>A delegate that evaluates the rule.</returns>
         private RuleFunc<RuleResultTree> BuildRuleFunc(Rule rule, RuleParameter[] ruleParams)
         {
             var ruleExpressionBuilder = GetExpressionBuilder(rule.RuleExpressionType);
@@ -161,13 +159,10 @@ namespace RulesEngine
         /// <summary>
         /// Builds the nested expression.
         /// </summary>
-        /// <param name="parentRule">The parent rule.</param>
-        /// <param name="childRules">The child rules.</param>
-        /// <param name="operation">The operation.</param>
-        /// <param name="typeParameterExpressions">The type parameter expressions.</param>
-        /// <param name="ruleInputExp">The rule input exp.</param>
-        /// <returns>Expression of func delegate</returns>
-        /// <exception cref="InvalidCastException"></exception>
+        /// <param name="parentRule">The parent rule. Its enabled child rules are compiled.</param>
+        /// <param name="operation">The operation that combines the child results.</param>
+        /// <param name="ruleParams">The inputs the rules can refer to.</param>
+        /// <returns>A delegate that evaluates the child rules and combines their results.</returns>
         private RuleFunc<RuleResultTree> BuildNestedRuleFunc(Rule parentRule, ExpressionType operation, RuleParameter[] ruleParams)
         {
             var ruleFuncList = new List<RuleFunc<RuleResultTree>>();

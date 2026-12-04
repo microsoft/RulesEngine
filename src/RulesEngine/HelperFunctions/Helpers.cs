@@ -62,13 +62,11 @@ namespace RulesEngine.HelperFunctions
         }
 
         /// <summary>
-        /// 
+        /// Returns the message to store for a rule error: empty when <see cref="ReSettings.IgnoreException"/> is set.
         /// </summary>
-        /// <param name="ex"></param>
-        /// <param name="message"></param>
-        /// <param name="rule"></param>
-        /// <param name="reSettings"></param>
-        /// <returns></returns>
+        /// <param name="message">The message.</param>
+        /// <param name="reSettings">The engine settings.</param>
+        /// <returns>The message, or an empty string.</returns>
         internal static string GetExceptionMessage(string message,ReSettings reSettings)
         {
             return reSettings.IgnoreException ? "" : message;
