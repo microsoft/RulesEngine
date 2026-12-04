@@ -20,7 +20,19 @@ Rules Engine is a library/NuGet package for abstracting business logic/rules/pol
 
 ## Installation
 
-To install this library, download the latest version of [NuGet Package](https://www.nuget.org/packages/RulesEngine/) from [nuget.org](https://www.nuget.org/) and refer it into your project.  
+Add the [RulesEngine NuGet package](https://www.nuget.org/packages/RulesEngine/) to your project:
+
+```shell
+dotnet add package RulesEngine
+```
+
+## Documentation
+
+- [Documentation site](https://microsoft.github.io/RulesEngine/)
+- [Architecture](docs/explanation/architecture.md) and the [evaluation pipeline](docs/explanation/evaluation-pipeline.md), with diagrams
+- [Caching and invalidation](docs/explanation/caching-and-invalidation.md), [how inputs are typed](docs/explanation/how-inputs-are-typed.md) and the [type security model](docs/explanation/type-security-model.md)
+- [Actions](docs/explanation/actions.md) and [error handling](docs/reference/error-handling.md)
+- [Workflow JSON schema](schema/workflow-schema.json) and the [change log](CHANGELOG.md)
 
 ## How to use it
 
@@ -112,7 +124,7 @@ var bre = new RulesEngine.RulesEngine(wfr, null);
 
 ## How it works
 
-![](https://github.com/microsoft/RulesEngine/blob/main/assets/BlockDiagram.png)
+![RulesEngine in context: rules and inputs go in, rule results come out](docs/images/diagrams/architecture-context.svg)
 
 The rules can be stored in any store and be fed to the system in a structure which adheres to the [schema](https://github.com/microsoft/RulesEngine/blob/main/schema/workflow-schema.json) of WorkFlow model.
 
