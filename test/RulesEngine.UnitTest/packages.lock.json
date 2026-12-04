@@ -4,12 +4,12 @@
     "net10.0": {
       "AutoFixture": {
         "type": "Direct",
-        "requested": "[5.0.0-preview0012, )",
-        "resolved": "5.0.0-preview0012",
-        "contentHash": "VVvNRW2rpZOXMg7+YfIBObhC26ScD/vIcV0MVd8u32dSndzlGjcsX1clus+MDpCbkHf4fJ5aULWJ6y7ueu7Ijg==",
+        "requested": "[5.0.0-rc.1, )",
+        "resolved": "5.0.0-rc.1",
+        "contentHash": "pZZ3co8BQOwuLJ/IEmpfjV/vz0qxiY9+UZOaE7MSw4+AxULCMmGiiqX8DVi7+WlfTZRIXDAxGrI0/oWBiJEn3g==",
         "dependencies": {
-          "Fare": "[2.2.1, 3.0.0)",
-          "System.ComponentModel.Annotations": "4.4.0"
+          "Fare": "[2.2.2, 3.0.0)",
+          "System.ComponentModel.Annotations": "5.0.0"
         }
       },
       "coverlet.collector": {
@@ -81,8 +81,8 @@
       },
       "Fare": {
         "type": "Transitive",
-        "resolved": "2.2.1",
-        "contentHash": "21XZo/yuXK1k0EUhdLnjgRD4n0HQYmPFchV6uaORcRc65rasZ1vdm2dmJXPBKZiIBztRRYRmmg/B76W721VWkA=="
+        "resolved": "2.2.2",
+        "contentHash": "DSwNX78zWZtgI7F5O+llezBtZxX9Fp/yr2jZJ4WxBEAdm7gI3wsO+/a/E54QusBAF9z8icv9bmyfWEwKlWdaTg=="
       },
       "FastExpressionCompiler": {
         "type": "Transitive",
@@ -133,8 +133,8 @@
       },
       "System.ComponentModel.Annotations": {
         "type": "Transitive",
-        "resolved": "4.4.0",
-        "contentHash": "29K3DQ+IGU7LBaMjTo7SI7T7X/tsMtLvz1p56LJ556Iu0Dw3pKZw5g8yCYCWMRxrOF0Hr0FU0FwW0o42y2sb3A=="
+        "resolved": "5.0.0",
+        "contentHash": "dMkqfy2el8A8/I76n2Hi1oBFEbG1SfxD2l5nhwXV3XjlnOmwxJlQbYpJH4W51odnU9sARCSAgv7S3CyAFMkpYg=="
       },
       "System.Diagnostics.EventLog": {
         "type": "Transitive",
@@ -198,11 +198,13 @@
     "net6.0": {
       "AutoFixture": {
         "type": "Direct",
-        "requested": "[5.0.0-preview0012, )",
-        "resolved": "5.0.0-preview0012",
-        "contentHash": "VVvNRW2rpZOXMg7+YfIBObhC26ScD/vIcV0MVd8u32dSndzlGjcsX1clus+MDpCbkHf4fJ5aULWJ6y7ueu7Ijg==",
+        "requested": "[5.0.0-rc.1, )",
+        "resolved": "5.0.0-rc.1",
+        "contentHash": "pZZ3co8BQOwuLJ/IEmpfjV/vz0qxiY9+UZOaE7MSw4+AxULCMmGiiqX8DVi7+WlfTZRIXDAxGrI0/oWBiJEn3g==",
         "dependencies": {
-          "Fare": "[2.2.1, 3.0.0)"
+          "Fare": "[2.2.2, 3.0.0)",
+          "Microsoft.Bcl.AsyncInterfaces": "10.0.6",
+          "Microsoft.Bcl.HashCode": "6.0.0"
         }
       },
       "coverlet.collector": {
@@ -279,8 +281,8 @@
       },
       "Fare": {
         "type": "Transitive",
-        "resolved": "2.2.1",
-        "contentHash": "21XZo/yuXK1k0EUhdLnjgRD4n0HQYmPFchV6uaORcRc65rasZ1vdm2dmJXPBKZiIBztRRYRmmg/B76W721VWkA=="
+        "resolved": "2.2.2",
+        "contentHash": "DSwNX78zWZtgI7F5O+llezBtZxX9Fp/yr2jZJ4WxBEAdm7gI3wsO+/a/E54QusBAF9z8icv9bmyfWEwKlWdaTg=="
       },
       "FastExpressionCompiler": {
         "type": "Transitive",
@@ -307,8 +309,13 @@
       },
       "Microsoft.Bcl.AsyncInterfaces": {
         "type": "Transitive",
-        "resolved": "9.0.7",
-        "contentHash": "oVWiFz94Y00WdwBPFJzmwZtX+jmK9h8Q1pED4qKGvVuuWUOP/JRSRtCnqV6XXOxs8SbTF6JEU8FHPuWBlrjEuA=="
+        "resolved": "10.0.6",
+        "contentHash": "Os4eB/5WwgiBoFpOmQjEpo8sbFzbWrONvfqK52E7pl4YQoIWFlyeWdOxxxPMHNYFCDD3biT5NzDzNZCo/6kDLw=="
+      },
+      "Microsoft.Bcl.HashCode": {
+        "type": "Transitive",
+        "resolved": "6.0.0",
+        "contentHash": "GI4jcoi6eC9ZhNOQylIBaWOQjyGaR8T6N3tC1u8p3EXfndLCVNNWa+Zp+ocjvvS3kNBN09Zma2HXL0ezO0dRfw=="
       },
       "Microsoft.CodeCoverage": {
         "type": "Transitive",
@@ -407,11 +414,11 @@
     "net8.0": {
       "AutoFixture": {
         "type": "Direct",
-        "requested": "[5.0.0-preview0012, )",
-        "resolved": "5.0.0-preview0012",
-        "contentHash": "VVvNRW2rpZOXMg7+YfIBObhC26ScD/vIcV0MVd8u32dSndzlGjcsX1clus+MDpCbkHf4fJ5aULWJ6y7ueu7Ijg==",
+        "requested": "[5.0.0-rc.1, )",
+        "resolved": "5.0.0-rc.1",
+        "contentHash": "pZZ3co8BQOwuLJ/IEmpfjV/vz0qxiY9+UZOaE7MSw4+AxULCMmGiiqX8DVi7+WlfTZRIXDAxGrI0/oWBiJEn3g==",
         "dependencies": {
-          "Fare": "[2.2.1, 3.0.0)"
+          "Fare": "[2.2.2, 3.0.0)"
         }
       },
       "coverlet.collector": {
@@ -487,8 +494,8 @@
       },
       "Fare": {
         "type": "Transitive",
-        "resolved": "2.2.1",
-        "contentHash": "21XZo/yuXK1k0EUhdLnjgRD4n0HQYmPFchV6uaORcRc65rasZ1vdm2dmJXPBKZiIBztRRYRmmg/B76W721VWkA=="
+        "resolved": "2.2.2",
+        "contentHash": "DSwNX78zWZtgI7F5O+llezBtZxX9Fp/yr2jZJ4WxBEAdm7gI3wsO+/a/E54QusBAF9z8icv9bmyfWEwKlWdaTg=="
       },
       "FastExpressionCompiler": {
         "type": "Transitive",
@@ -610,11 +617,11 @@
     "net9.0": {
       "AutoFixture": {
         "type": "Direct",
-        "requested": "[5.0.0-preview0012, )",
-        "resolved": "5.0.0-preview0012",
-        "contentHash": "VVvNRW2rpZOXMg7+YfIBObhC26ScD/vIcV0MVd8u32dSndzlGjcsX1clus+MDpCbkHf4fJ5aULWJ6y7ueu7Ijg==",
+        "requested": "[5.0.0-rc.1, )",
+        "resolved": "5.0.0-rc.1",
+        "contentHash": "pZZ3co8BQOwuLJ/IEmpfjV/vz0qxiY9+UZOaE7MSw4+AxULCMmGiiqX8DVi7+WlfTZRIXDAxGrI0/oWBiJEn3g==",
         "dependencies": {
-          "Fare": "[2.2.1, 3.0.0)"
+          "Fare": "[2.2.2, 3.0.0)"
         }
       },
       "coverlet.collector": {
@@ -686,8 +693,8 @@
       },
       "Fare": {
         "type": "Transitive",
-        "resolved": "2.2.1",
-        "contentHash": "21XZo/yuXK1k0EUhdLnjgRD4n0HQYmPFchV6uaORcRc65rasZ1vdm2dmJXPBKZiIBztRRYRmmg/B76W721VWkA=="
+        "resolved": "2.2.2",
+        "contentHash": "DSwNX78zWZtgI7F5O+llezBtZxX9Fp/yr2jZJ4WxBEAdm7gI3wsO+/a/E54QusBAF9z8icv9bmyfWEwKlWdaTg=="
       },
       "FastExpressionCompiler": {
         "type": "Transitive",
