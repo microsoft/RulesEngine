@@ -30,11 +30,11 @@ The failure of one rule never prevents the others in the workflow from being eva
 
 | Situation | `ExceptionMessage` starts with |
 | --- | --- |
-| Expression cannot be parsed | ``Exception while parsing expression `<expression>` - `` |
-| Rule throws while running (for example a null reference) | `Error while executing rule : <RuleName> - ` |
-| Rule or global parameter cannot be compiled | ``Error while compiling rule `<RuleName>`: `` |
-| A local or global parameter throws while running | ``Error while executing scoped params for rule `<RuleName>` - `` |
-| An input has the same name as a global parameter | ``GlobalParam name '<name>' collides with an input RuleParameter of the same name`` |
+| Expression cannot be parsed | `Exception while parsing expression` followed by the expression and the parser's detail |
+| Rule throws while running (for example a null reference) | `Error while executing rule :` followed by the rule name and the exception message |
+| Rule or global parameter cannot be compiled | `Error while compiling rule` followed by the rule name and the reason |
+| A local or global parameter throws while running | `Error while executing scoped params for rule` followed by the rule name and the reason |
+| An input has the same name as a global parameter | `GlobalParam name '<name>' collides with an input RuleParameter of the same name` |
 
 When a method called from an expression is declared to return `object`, the parse error includes a hint to give the method a concrete return type, because member access and operators cannot be resolved on `object`.
 
