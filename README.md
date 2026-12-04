@@ -6,13 +6,13 @@
 [download-image]: https://img.shields.io/nuget/dt/RulesEngine
 [download-url]: https://www.nuget.org/packages/RulesEngine/
 
-### Supported target frameworks
-[![.NET 6](https://img.shields.io/badge/.NET-6.0-512bd4?logo=dotnet&logoColor=white)](#)
-[![.NET 8](https://img.shields.io/badge/.NET-8.0-512bd4?logo=dotnet&logoColor=white)](#)
-[![.NET 9](https://img.shields.io/badge/.NET-9.0-512bd4?logo=dotnet&logoColor=white)](#)
-[![.NET 10](https://img.shields.io/badge/.NET-10.0-512bd4?logo=dotnet&logoColor=white)](#)
-[![.NET Standard 2.0](https://img.shields.io/badge/.NET_Standard-2.0-512bd4?logo=dotnet&logoColor=white)](#)
-[![.NET Standard 2.1](https://img.shields.io/badge/.NET_Standard-2.1-512bd4?logo=dotnet&logoColor=white)](#)
+## Supported target frameworks
+[![.NET 6](https://img.shields.io/badge/.NET-6.0-512bd4?logo=dotnet&logoColor=white)](https://dotnet.microsoft.com/download/dotnet/6.0)
+[![.NET 8](https://img.shields.io/badge/.NET-8.0-512bd4?logo=dotnet&logoColor=white)](https://dotnet.microsoft.com/download/dotnet/8.0)
+[![.NET 9](https://img.shields.io/badge/.NET-9.0-512bd4?logo=dotnet&logoColor=white)](https://dotnet.microsoft.com/download/dotnet/9.0)
+[![.NET 10](https://img.shields.io/badge/.NET-10.0-512bd4?logo=dotnet&logoColor=white)](https://dotnet.microsoft.com/download/dotnet/10.0)
+[![.NET Standard 2.0](https://img.shields.io/badge/.NET_Standard-2.0-512bd4?logo=dotnet&logoColor=white)](https://learn.microsoft.com/dotnet/standard/net-standard)
+[![.NET Standard 2.1](https://img.shields.io/badge/.NET_Standard-2.1-512bd4?logo=dotnet&logoColor=white)](https://learn.microsoft.com/dotnet/standard/net-standard)
 
 ## Overview
 
