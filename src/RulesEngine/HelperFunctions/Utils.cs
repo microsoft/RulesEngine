@@ -10,8 +10,18 @@ using System.Linq.Dynamic.Core;
 
 namespace RulesEngine.HelperFunctions
 {
+    /// <summary>
+    /// Helpers that turn dynamic inputs (<c>ExpandoObject</c> and dictionaries) into typed objects, so rule
+    /// expressions can be compiled against them.
+    /// </summary>
     public static class Utils
     {
+        /// <summary>
+        /// Converts an input to a typed object. An <c>ExpandoObject</c> or <c>IDictionary&lt;string, object&gt;</c> becomes an
+        /// instance of a generated class with one property per key; any other value is returned unchanged.
+        /// </summary>
+        /// <param name="input">The input value.</param>
+        /// <returns>The typed object.</returns>
         public static object GetTypedObject(dynamic input)
         {
             if (input is ExpandoObject)
@@ -29,6 +39,13 @@ namespace RulesEngine.HelperFunctions
                 return input;
             }
         }
+        /// <summary>
+        /// Creates the type that represents an input. For an <c>ExpandoObject</c> this is a generated class whose
+        /// properties follow the keys and the runtime types of the values; lists of objects use the union of the
+        /// properties of all their elements. A <c>JsonElement</c> scalar maps to its native CLR type.
+        /// </summary>
+        /// <param name="input">The input value.</param>
+        /// <returns>The type of the input.</returns>
         public static Type CreateAbstractClassType(dynamic input)
         {
             List<DynamicProperty> props = [];
@@ -163,6 +180,12 @@ namespace RulesEngine.HelperFunctions
             return existing ?? incoming;
         }
 
+        /// <summary>
+        /// Creates an instance of <paramref name="type"/> and copies the values of an <c>ExpandoObject</c> into its properties.
+        /// </summary>
+        /// <param name="type">The type to instantiate, typically from <see cref="CreateAbstractClassType(object)"/>.</param>
+        /// <param name="input">The values. A value that is not an <c>ExpandoObject</c> is converted to <paramref name="type"/>.</param>
+        /// <returns>The new object.</returns>
         public static object CreateObject(Type type, dynamic input)
         {
             if (input is not ExpandoObject expandoObject)

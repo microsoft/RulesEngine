@@ -8,7 +8,14 @@ using System.Collections.Generic;
 
 namespace RulesEngine.HelperFunctions
 {
+    /// <summary>
+    /// Configures the size of the engine's internal caches.
+    /// </summary>
     public class MemCacheConfig {
+        /// <summary>
+        /// Gets or sets the maximum number of entries in each cache. The default is 1000. A value of zero or less
+        /// disables the compiled-expression cache. Entries do not expire by time.
+        /// </summary>
         public int SizeLimit { get; set; } = 1000;
     }
 

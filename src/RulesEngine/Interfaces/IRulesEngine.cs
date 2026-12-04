@@ -8,6 +8,9 @@ using System.Threading.Tasks;
 
 namespace RulesEngine.Interfaces
 {
+    /// <summary>
+    /// The interface of the rules engine. Use it to depend on the engine, or to replace it with a test double.
+    /// </summary>
     public interface IRulesEngine
     {
         /// <summary>
@@ -35,12 +38,22 @@ namespace RulesEngine.Interfaces
         /// <returns>List of rule results</returns>
         ValueTask<List<RuleResultTree>> ExecuteAllRulesAsync(string workflowName, RuleParameter[] ruleParams, CancellationToken cancellationToken);
 
+        /// <summary>
+        /// Evaluates one top-level rule of a workflow and always runs its action (even when
+        /// <c>ReSettings.AutoExecuteActions</c> is <c>false</c>).
+        /// </summary>
+        /// <param name="workflowName">The name of the workflow that contains the rule.</param>
+        /// <param name="ruleName">The name of the rule. It must be an enabled top-level rule of the workflow, including injected rules.</param>
+        /// <param name="ruleParameters">The inputs.</param>
+        /// <returns>The output of the action and the rule results, including those of chained rules.</returns>
+        /// <exception cref="System.ArgumentException">The workflow or the rule does not exist.</exception>
         ValueTask<ActionRuleResult> ExecuteActionWorkflowAsync(string workflowName, string ruleName, RuleParameter[] ruleParameters);
 
         /// <summary>
         /// Adds new workflows to RulesEngine
         /// </summary>
-        /// <param name="workflow"></param>
+        /// <param name="Workflows">The workflows to add.</param>
+        /// <exception cref="global::RulesEngine.Exceptions.RuleValidationException">A workflow is invalid or its name is already registered.</exception>
         void AddWorkflow(params Workflow[] Workflows);
 
         /// <summary>
@@ -66,6 +79,11 @@ namespace RulesEngine.Interfaces
         /// </summary>
         /// <returns></returns>
         List<string> GetAllRegisteredWorkflowNames();
+        /// <summary>
+        /// Adds new workflows, or replaces existing workflows that have the same name. The next execution recompiles a replaced workflow.
+        /// </summary>
+        /// <param name="Workflows">The workflows to add or replace.</param>
+        /// <exception cref="global::RulesEngine.Exceptions.RuleValidationException">A workflow is invalid.</exception>
         void AddOrUpdateWorkflow(params Workflow[] Workflows);
     }
 }
