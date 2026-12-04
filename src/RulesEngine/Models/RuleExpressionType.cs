@@ -8,6 +8,9 @@ namespace RulesEngine.Models
     /// </summary>
     public enum RuleExpressionType
     {
+        /// <summary>
+        /// The expression is a C# lambda-style expression, parsed by System.Linq.Dynamic.Core. This is the only supported type.
+        /// </summary>
         LambdaExpression = 0
     }
 }

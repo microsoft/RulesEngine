@@ -1,0 +1,14 @@
+- name: Overview
+  href: README.md
+- name: "0000 Use ADRs"
+  href: 0000-use-adrs.md
+- name: "0001 Compiled delegates"
+  href: 0001-compile-expressions-to-delegates.md
+- name: "0002 Registered types"
+  href: 0002-registered-types-allow-list.md
+- name: "0003 Errors as results"
+  href: 0003-errors-as-results-by-default.md
+- name: "0004 Global params once"
+  href: 0004-evaluate-global-params-once.md
+- name: "0005 Cache per input shape"
+  href: 0005-cache-compiled-rules-per-input-shape.md

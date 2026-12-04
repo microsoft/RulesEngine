@@ -13,8 +13,14 @@ namespace RulesEngine.Models
     [ExcludeFromCodeCoverage]
     public class RuleExpressionParameter
     {
+        /// <summary>
+        /// Gets or sets the parameter that holds the value of the scoped parameter.
+        /// </summary>
         public ParameterExpression ParameterExpression { get; set; }
-        
+
+        /// <summary>
+        /// Gets or sets the expression that computes the value.
+        /// </summary>
         public Expression ValueExpression { get; set; }
 
     }

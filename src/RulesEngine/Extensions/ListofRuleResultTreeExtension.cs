@@ -8,9 +8,20 @@ using System.Linq;
 
 namespace RulesEngine.Extensions
 {
+    /// <summary>
+    /// Extension methods that act on the list of results returned by <c>ExecuteAllRulesAsync</c>.
+    /// </summary>
     public static class ListofRuleResultTreeExtension
     {
+        /// <summary>
+        /// A callback for <see cref="OnSuccess"/>.
+        /// </summary>
+        /// <param name="eventName">The <c>SuccessEvent</c> of the first rule that succeeded, or its <c>RuleName</c> when it has none.</param>
         public delegate void OnSuccessFunc(string eventName);
+
+        /// <summary>
+        /// A callback for <see cref="OnFail"/>.
+        /// </summary>
         public delegate void OnFailureFunc();
 
 

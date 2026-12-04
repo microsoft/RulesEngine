@@ -10,6 +10,10 @@ using System.Threading.Tasks;
 
 namespace RulesEngine.Actions
 {
+    /// <summary>
+    /// The built-in <c>OutputExpression</c> action. Evaluates the expression in the context's <c>expression</c> value
+    /// against the rule's inputs and returns the value as the action's output.
+    /// </summary>
     public class OutputExpressionAction : ActionBase
     {
         private static readonly Regex CSharpAnonymousObjectPattern =
@@ -17,11 +21,16 @@ namespace RulesEngine.Actions
 
         private readonly RuleExpressionParser _ruleExpressionParser;
 
+        /// <summary>
+        /// Initializes a new instance of the <see cref="OutputExpressionAction"/> class.
+        /// </summary>
+        /// <param name="ruleExpressionParser">The parser that evaluates the expression.</param>
         public OutputExpressionAction(RuleExpressionParser ruleExpressionParser)
         {
             _ruleExpressionParser = ruleExpressionParser;
         }
 
+        /// <inheritdoc />
         public override ValueTask<object> Run(ActionContext context, RuleParameter[] ruleParameters)
         {
             var expression = context.GetContext<string>("expression");

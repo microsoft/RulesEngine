@@ -1,0 +1,4 @@
+- name: Contributing to the documentation
+  href: documentation.md
+- name: Moved content
+  href: ../legacy-anchors.md

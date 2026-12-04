@@ -23,7 +23,9 @@ namespace RulesEngine
     using System.Text.Json.Nodes;
 
     /// <summary>
-    /// 
+    /// Evaluates workflows of rules against inputs. Register workflows with the constructor or <c>AddWorkflow</c>,
+    /// then call <c>ExecuteAllRulesAsync</c>. Compiled rules are cached inside the instance, so create
+    /// one engine and reuse it.
     /// </summary>
     /// <seealso cref="IRulesEngine" />
     public class RulesEngine : IRulesEngine
@@ -42,17 +44,33 @@ namespace RulesEngine
         #endregion
 
         #region Constructor
+        /// <summary>
+        /// Initializes a new instance of the <see cref="RulesEngine"/> class from workflows in JSON.
+        /// </summary>
+        /// <param name="jsonConfig">One JSON object per workflow (not an array).</param>
+        /// <param name="reSettings">The settings, or <c>null</c> for the defaults.</param>
+        /// <exception cref="RuleValidationException">A workflow is invalid.</exception>
         public RulesEngine(string[] jsonConfig, ReSettings reSettings = null) : this(reSettings)
         {
             var workflow = jsonConfig.Select(item => JsonSerializer.Deserialize<Workflow>(item)).ToArray();
             AddWorkflow(workflow);
         }
 
+        /// <summary>
+        /// Initializes a new instance of the <see cref="RulesEngine"/> class with workflows.
+        /// </summary>
+        /// <param name="Workflows">The workflows to register.</param>
+        /// <param name="reSettings">The settings, or <c>null</c> for the defaults.</param>
+        /// <exception cref="RuleValidationException">A workflow is invalid or two workflows have the same name.</exception>
         public RulesEngine(Workflow[] Workflows, ReSettings reSettings = null) : this(reSettings)
         {
             AddWorkflow(Workflows);
         }
 
+        /// <summary>
+        /// Initializes a new instance of the <see cref="RulesEngine"/> class without workflows. Add them with <c>AddWorkflow</c>.
+        /// </summary>
+        /// <param name="reSettings">The settings, or <c>null</c> for the defaults. The engine keeps a copy.</param>
         public RulesEngine(ReSettings reSettings = null)
         {
             _reSettings = reSettings == null ? new ReSettings(): new ReSettings(reSettings);
@@ -150,6 +168,7 @@ namespace RulesEngine
             }
         }
 
+        /// <inheritdoc />
         public async ValueTask<ActionRuleResult> ExecuteActionWorkflowAsync(string workflowName, string ruleName, RuleParameter[] ruleParameters)
         {
             // Sort to match the cache-key convention used by ExecuteAllRulesAsync.
@@ -309,6 +328,7 @@ namespace RulesEngine
             }
         }
 
+        /// <inheritdoc />
         public List<string> GetAllRegisteredWorkflowNames()
         {
             return _rulesCache.GetAllWorkflowNames();
@@ -347,9 +367,9 @@ namespace RulesEngine
         /// <summary>
         /// This will validate workflow rules then call execute method
         /// </summary>
-        /// <typeparam name="T">type of entity</typeparam>
-        /// <param name="input">input</param>
         /// <param name="workflowName">workflow name</param>
+        /// <param name="ruleParams">The inputs.</param>
+        /// <param name="cancellationToken">Observed between rules and before each action.</param>
         /// <returns>list of rule result set</returns>
         private List<RuleResultTree> ValidateWorkflowAndExecuteRule(string workflowName, RuleParameter[] ruleParams, CancellationToken cancellationToken = default)
         {
@@ -525,8 +545,9 @@ namespace RulesEngine
         /// <summary>
         /// This will execute the compiled rules 
         /// </summary>
-        /// <param name="workflowName"></param>
-        /// <param name="ruleParams"></param>
+        /// <param name="workflowName">The workflow name.</param>
+        /// <param name="ruleParameters">The inputs.</param>
+        /// <param name="cancellationToken">Observed between rules.</param>
         /// <returns>list of rule result set</returns>
         private List<RuleResultTree> ExecuteAllRuleByWorkflow(string workflowName, RuleParameter[] ruleParameters, CancellationToken cancellationToken = default)
         {

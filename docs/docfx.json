@@ -1,0 +1,42 @@
+{
+  "$schema": "https://raw.githubusercontent.com/dotnet/docfx/main/schemas/docfx.schema.json",
+  "metadata": [
+    {
+      "src": [
+        {
+          "src": "../src/RulesEngine",
+          "files": [ "RulesEngine.csproj" ]
+        }
+      ],
+      "dest": "api",
+      "outputFormat": "apiPage",
+      "properties": {
+        "TargetFramework": "net8.0",
+        "NuGetAudit": "false"
+      }
+    }
+  ],
+  "build": {
+    "content": [
+      {
+        "files": [ "**/*.md", "**/toc.yml", "api/**/*.yml" ],
+        "exclude": [ "_site/**", "obj/**", "images/**" ]
+      }
+    ],
+    "resource": [
+      {
+        "files": [ "images/**" ]
+      }
+    ],
+    "output": "_site",
+    "template": [ "default", "modern" ],
+    "globalMetadata": {
+      "_appName": "RulesEngine",
+      "_appTitle": "RulesEngine",
+      "_appFooter": "<span>RulesEngine is licensed under the <a href=\"https://github.com/microsoft/RulesEngine/blob/main/LICENSE\">MIT License</a>. Maintained by <a href=\"https://github.com/bhalpurunjay\">Purunjay Bhal</a> and <a href=\"https://github.com/YogeshPraj\">Yogesh Prajapati</a>.</span>",
+      "_enableSearch": true,
+      "pdf": false
+    },
+    "postProcessors": [ "ExtractSearchIndex" ]
+  }
+}

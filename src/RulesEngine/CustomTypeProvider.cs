@@ -11,15 +11,29 @@ using System.Linq.Dynamic.Core.CustomTypeProviders;
 
 namespace RulesEngine
 {
+    /// <summary>
+    /// Decides which types a rule expression may call methods and static members on. The set contains the types you
+    /// pass in, <see cref="ExpressionUtils"/>, <see cref="System.Linq.Enumerable"/> and <see cref="System.Collections.IEnumerable"/>,
+    /// plus every base type and interface of those, and optionally every type marked <c>[DynamicLinqType]</c> in the loaded assemblies.
+    /// </summary>
     public class CustomTypeProvider : DefaultDynamicLinqCustomTypeProvider
     {
         private readonly HashSet<Type> _types;
         private readonly bool _enableAssemblyScanning;
 
+        /// <summary>
+        /// Initializes a new instance of the <see cref="CustomTypeProvider"/> class with assembly scanning enabled.
+        /// </summary>
+        /// <param name="types">The types expressions may use.</param>
         public CustomTypeProvider(Type[] types) : this(types, true)
         {
         }
 
+        /// <summary>
+        /// Initializes a new instance of the <see cref="CustomTypeProvider"/> class.
+        /// </summary>
+        /// <param name="types">The types expressions may use.</param>
+        /// <param name="enableAssemblyScanning">When <c>true</c>, types marked <c>[DynamicLinqType]</c> in the loaded assemblies are also available.</param>
         public CustomTypeProvider(Type[] types, bool enableAssemblyScanning) : base(ParsingConfig.Default)
         {
             _enableAssemblyScanning = enableAssemblyScanning;
@@ -50,6 +64,10 @@ namespace RulesEngine
 
         private HashSet<Type> _mergedTypes;
 
+        /// <summary>
+        /// Gets the types that expressions may use. The set is computed once per provider.
+        /// </summary>
+        /// <returns>The available types.</returns>
         public override HashSet<Type> GetCustomTypes()
         {
             // base.GetCustomTypes() scans every assembly in the AppDomain for [DynamicLinqType].

@@ -17,9 +17,8 @@ namespace RulesEngine.ExpressionBuilders
         /// Builds the expression for rule.
         /// </summary>
         /// <param name="rule">The rule.</param>
-        /// <param name="typeParamExpressions">The type parameter expressions.</param>
-        /// <param name="ruleInputExp">The rule input exp.</param>
-        /// <returns>Expression type</returns>
+        /// <param name="ruleParams">The inputs the expression can refer to.</param>
+        /// <returns>A delegate that evaluates the rule.</returns>
         internal abstract RuleFunc<RuleResultTree> BuildDelegateForRule(Rule rule, RuleParameter[] ruleParams);
 
         internal abstract Expression Parse(string expression, ParameterExpression[] parameters, Type returnType);

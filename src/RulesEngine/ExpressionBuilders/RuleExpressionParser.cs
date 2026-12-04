@@ -16,6 +16,11 @@ using System.Text.RegularExpressions;
 
 namespace RulesEngine.ExpressionBuilders
 {
+    /// <summary>
+    /// Evaluates rule expressions with System.Linq.Dynamic.Core: parses an expression against typed parameters,
+    /// compiles it to a delegate and caches the delegate. The engine uses it for every rule, and it can also be used
+    /// on its own as an expression evaluator.
+    /// </summary>
     public class RuleExpressionParser
     {
         private readonly ReSettings _reSettings;
@@ -23,6 +28,10 @@ namespace RulesEngine.ExpressionBuilders
         private readonly MemCache _compiledDelegateCache;
         private readonly string _settingsFingerprint;
 
+        /// <summary>
+        /// Initializes a new instance of the <see cref="RuleExpressionParser"/> class.
+        /// </summary>
+        /// <param name="reSettings">The settings to use, or <c>null</c> for the defaults.</param>
         public RuleExpressionParser(ReSettings reSettings = null)
         {
             _reSettings = reSettings ?? new ReSettings();
@@ -107,6 +116,14 @@ namespace RulesEngine.ExpressionBuilders
             return config;
         }
 
+        /// <summary>
+        /// Parses an expression into an expression tree.
+        /// </summary>
+        /// <param name="expression">The expression text.</param>
+        /// <param name="parameters">The parameters the expression can refer to.</param>
+        /// <param name="returnType">The type the expression must return, or <c>null</c> for any type.</param>
+        /// <returns>The parsed expression. When <see cref="ReSettings.EnableExceptionAsErrorMessageForRuleExpressionParsing"/>
+        /// is <c>false</c> and the expression cannot be parsed, a constant default value is returned instead of an error.</returns>
         public Expression Parse(string expression, ParameterExpression[] parameters, Type returnType)
         {
             var config = GetParsingConfig();
@@ -139,6 +156,14 @@ namespace RulesEngine.ExpressionBuilders
             return null;
         }
 
+        /// <summary>
+        /// Compiles an expression to a delegate. The delegate is cached for the same expression, parameter names and
+        /// types, return type and settings unless <see cref="MemCacheConfig.SizeLimit"/> is zero or less.
+        /// </summary>
+        /// <typeparam name="T">The type the expression returns.</typeparam>
+        /// <param name="expression">The expression text.</param>
+        /// <param name="ruleParams">The parameters the expression can refer to.</param>
+        /// <returns>A delegate that takes the parameter values, in the order of <paramref name="ruleParams"/>, and returns the result.</returns>
         public Func<object[], T> Compile<T>(string expression, RuleParameter[] ruleParams)
         {
             if (_compiledDelegateCache == null)
@@ -205,6 +230,13 @@ namespace RulesEngine.ExpressionBuilders
                 () => CompileExpression(CreateDictionaryExpression(ruleParams, ruleExpParams)));
         }
 
+        /// <summary>
+        /// Evaluates an expression with the values of the given parameters.
+        /// </summary>
+        /// <typeparam name="T">The type the expression returns.</typeparam>
+        /// <param name="expression">The expression text.</param>
+        /// <param name="ruleParams">The named input values.</param>
+        /// <returns>The result of the expression.</returns>
         public T Evaluate<T>(string expression, RuleParameter[] ruleParams)
         {
             var func = Compile<T>(expression, ruleParams);
@@ -218,16 +250,12 @@ namespace RulesEngine.ExpressionBuilders
             });
         }
 
-        // <summary>
+        /// <summary>
         /// Gets the parameter expression.
         /// </summary>
-        /// <param name="ruleParams">The types.</param>
-        /// <returns></returns>
-        /// <exception cref="ArgumentException">
-        /// types
-        /// or
-        /// type
-        /// </exception>
+        /// <param name="ruleParams">The inputs.</param>
+        /// <returns>The parameter expression of each input.</returns>
+        /// <exception cref="ArgumentException">An input is <c>null</c>.</exception>
         private IEnumerable<ParameterExpression> GetParameterExpression(RuleParameter[] ruleParams)
         {
             foreach (var ruleParam in ruleParams)
