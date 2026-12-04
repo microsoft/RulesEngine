@@ -84,6 +84,7 @@ dotnet run --project benchmark/RulesEngineBenchmark/RulesEngineBenchmark.csproj 
 - Regression tests for a reported problem are named `Issue<number>Test.cs`.
 - JSON fixtures go in `test/RulesEngine.UnitTest/TestData` and must be listed in the test project so they are copied to the output directory.
 - New or changed behavior needs a test that fails without the change.
+- [`PropertyBasedTests.cs`](test/RulesEngine.UnitTest/PropertyBasedTests.cs) uses [FsCheck](https://fscheck.github.io/FsCheck/) to fuzz the engine with random rules, workflows and inputs. If it fails, the output names the failing input and a seed; replay it with `[Property(Replay = "<seed>")]` on the failing test, fix the engine (or, if the input is genuinely invalid, the property), and add a regular regression test.
 
 ## Documentation
 
