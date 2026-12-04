@@ -8,7 +8,9 @@ namespace RulesEngine.Models
     /// </summary>
     public enum ErrorType
     {
+        /// <summary>A warning. The enumeration is not used by the current model.</summary>
         Warning = 0,
+        /// <summary>An error. The enumeration is not used by the current model.</summary>
         Error = 1,
     }
 }

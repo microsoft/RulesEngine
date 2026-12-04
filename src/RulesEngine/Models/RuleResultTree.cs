@@ -43,6 +43,9 @@ namespace RulesEngine.Models
         /// </summary>
         public Dictionary<string, object> Inputs { get; set; }
 
+        /// <summary>
+        /// Gets or sets the outcome of the rule's action, when one ran.
+        /// </summary>
         public ActionResult ActionResult { get; set; }
 
         /// <summary>

@@ -25,6 +25,9 @@ namespace RulesEngine.Models
         public string Expression { get; set; }
     }
 
+    /// <summary>
+    /// A <see cref="ScopedParam"/> defined at rule level. It is available to the rule and its child rules.
+    /// </summary>
     [ExcludeFromCodeCoverage]
     public class LocalParam : ScopedParam { }
 }

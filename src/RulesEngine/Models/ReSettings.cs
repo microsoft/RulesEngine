@@ -9,9 +9,15 @@ using System.Diagnostics.CodeAnalysis;
 
 namespace RulesEngine.Models
 {
+    /// <summary>
+    /// The settings of a <see cref="RulesEngine"/>. The engine takes a copy when it is created.
+    /// </summary>
     [ExcludeFromCodeCoverage]
     public class ReSettings
     {
+        /// <summary>
+        /// Initializes a new instance of the <see cref="ReSettings"/> class with the default values.
+        /// </summary>
         public ReSettings() { }
 
         // create a copy of settings
@@ -92,6 +98,9 @@ namespace RulesEngine.Models
         /// Sets the mode for Nested rule execution, Default: All
         /// </summary>
         public NestedRuleExecutionMode NestedRuleExecutionMode { get; set; } = NestedRuleExecutionMode.All;
+        /// <summary>
+        /// Gets or sets the size of the internal caches. When <c>null</c>, the engine uses the defaults (1000 entries per cache).
+        /// </summary>
         public MemCacheConfig CacheConfig { get; set; }
         /// <summary>
         /// Whether to use FastExpressionCompiler for rule compilation
@@ -127,6 +136,9 @@ namespace RulesEngine.Models
         public bool EnableParallelRuleCompilation { get; set; } = false;
     }
 
+    /// <summary>
+    /// Controls how the child rules of a nested rule are evaluated.
+    /// </summary>
     public enum NestedRuleExecutionMode
     {
         /// <summary>
