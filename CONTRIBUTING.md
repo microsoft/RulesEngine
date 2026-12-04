@@ -45,7 +45,7 @@ dotnet test test/RulesEngine.UnitTest/RulesEngine.UnitTest.csproj --framework ne
 
 ### Dependencies and lock files
 
-Every project has a committed `packages.lock.json`, and CI restores in locked mode (`dotnet restore --locked-mode`), so a build only ever uses the exact packages, with the exact content hashes, that were reviewed. If you add, remove or update a package, run `dotnet restore RulesEngine.sln` locally and commit the changed `packages.lock.json` files with your change. If CI fails with `NU1004` (the lock file is out of date), run `dotnet restore RulesEngine.sln --force-evaluate` and commit the result. This also applies to Dependabot pull requests that only changed a project file.
+Every project has a committed `packages.lock.json`, and CI restores in locked mode (`dotnet restore --locked-mode`), so a build only ever uses the exact packages, with the exact content hashes, that were reviewed. If you add, remove or update a package, run `dotnet restore RulesEngine.sln` locally and commit the changed `packages.lock.json` files with your change. If CI fails with `NU1004` (the lock file is out of date), run `dotnet restore RulesEngine.sln --force-evaluate` and commit the result. This also applies to Dependabot pull requests that only changed a project file. The lock files are also scanned for known vulnerabilities (OpenSSF Scorecard uses [OSV](https://osv.dev)); an advisory that has no fix and does not affect the shipped package is recorded with a reason in an `osv-scanner.toml` next to the lock file (see `demo/DemoApp`).
 
 ### Coverage
 
