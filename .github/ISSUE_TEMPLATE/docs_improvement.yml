@@ -1,0 +1,42 @@
+name: Documentation improvement
+description: Something in the documentation is wrong, unclear or missing
+title: "[Docs]: "
+labels: ["documentation"]
+body:
+  - type: input
+    id: location
+    attributes:
+      label: Page or link
+      description: Where is the problem? Paste the URL or the file path (for example `docs/index.md`, `README.md` or an API page).
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What kind of problem is it?
+      options:
+        - "Incorrect or outdated information"
+        - "Unclear or confusing"
+        - "Missing topic or example"
+        - "Broken link or diagram"
+        - "Other"
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What is wrong or missing?
+      description: Describe the problem and what you expected to find.
+    validations:
+      required: true
+  - type: textarea
+    id: suggestion
+    attributes:
+      label: Suggested change
+      description: Propose the corrected or new text, if you can.
+  - type: checkboxes
+    id: contribute
+    attributes:
+      label: Contribution
+      options:
+        - label: I am willing to open a pull request for this.
