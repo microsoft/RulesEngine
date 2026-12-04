@@ -1,0 +1,71 @@
+# Contributing to the documentation
+
+Documentation lives in this repository, is reviewed in pull requests and is kept accurate by checks. This page explains how it is organized and how to add to it. For code contributions see [CONTRIBUTING.md](https://github.com/microsoft/RulesEngine/blob/main/CONTRIBUTING.md).
+
+## How the documentation is organized
+
+The documentation follows the [Diátaxis](https://diataxis.fr/) framework: four kinds of page that serve four different needs. Put a page in the folder that matches its purpose.
+
+| Folder | Kind | Purpose | Write it as |
+| --- | --- | --- | --- |
+| [`getting-started/`](../getting-started/first-workflow.md) | Tutorial | Learn by doing something that works end to end. | A guided lesson with one path and the expected output. |
+| [`how-to/`](../how-to/load-rules.md) | How-to guide | Solve a specific task. | Numbered or short steps for someone who already knows the basics. |
+| [`reference/`](../reference/resettings.md) | Reference | Look up exact facts. | Complete, accurate, neutral tables with no tutorials. |
+| [`explanation/`](../explanation/architecture.md) | Explanation | Understand how and why. | Discussion and diagrams; no step lists. |
+| [`decisions/`](../decisions/README.md) | Decision records | Preserve the reasons for design decisions. | MADR records. |
+
+## Rules for accurate pages
+
+1. **Run what you document.** Every code sample must have been compiled and run, and any output you show must be what the program printed. Copy defaults from the code (for example by printing `new ReSettings()`), not from memory or older docs.
+2. **Describe behavior, then link.** State a fact in one place and link to it from elsewhere, so there is one page to fix when behavior changes.
+3. **Use the documented names.** Use the class, property and setting names exactly as in the code. Use `input1`, `input2` for default input names.
+4. **Update docs with the code.** A pull request that changes behavior updates the page that describes it, and adds an entry under **[Unreleased]** in [`CHANGELOG.md`](https://github.com/microsoft/RulesEngine/blob/main/CHANGELOG.md).
+5. **Mark uncertainty.** If you could not verify a statement, do not write it as a fact.
+
+## Style
+
+- Write in the present tense and the active voice. Address the reader as "you".
+- Keep sentences short, and put the most important fact first.
+- Give every fenced code block a language (`csharp`, `json`, `shell`, `text`, `xml`).
+- Give every image meaningful alt text.
+- Use sentence-case headings, with levels that increase one at a time.
+- Use relative links between pages in this folder, and check that they resolve.
+
+## Diagrams
+
+Diagrams are written as [Mermaid](https://mermaid.js.org/) text in the page, so they are reviewed like code and render on GitHub. Put a marker comment directly above the fenced block:
+
+````markdown
+<!-- diagram: evaluation-sequence -->
+```mermaid
+flowchart LR
+    a --> b
+```
+````
+
+- The name (lowercase letters, digits and hyphens) must be unique. It becomes `docs/images/diagrams/<name>.svg`.
+- Put a one-line caption under the diagram, for example `_Figure 1. What the diagram shows._`
+- Use `flowchart`, `sequenceDiagram` or `classDiagram`. Avoid experimental diagram types and HTML labels, because the SVG export is used where Mermaid cannot render.
+- Keep diagrams small enough to read. Split a diagram that has more than about 15 nodes.
+
+The SVG exports are committed (the NuGet package README embeds them, and nuget.org cannot render Mermaid). Regenerate them whenever a diagram changes:
+
+```shell
+cd scripts/diagrams
+npm ci
+# Use any Chromium-based browser, for example Edge or Chrome:
+export PUPPETEER_EXECUTABLE_PATH="/path/to/chrome"      # PowerShell: $env:PUPPETEER_EXECUTABLE_PATH = "C:\path\to\msedge.exe"
+
+npm run validate    # render every diagram to a temporary folder; fails on a Mermaid syntax error
+npm run render      # write docs/images/diagrams/*.svg
+npm run check       # no browser needed: every diagram has an up-to-date SVG and there are no orphans
+```
+
+Commit the changed `.svg` files together with the page.
+
+## Before you open a pull request
+
+- Run the code samples you added or changed.
+- Check every link and image path you added.
+- If you changed a diagram, run `npm run render` and `npm run check`.
+- Add a `CHANGELOG.md` entry for user-visible behavior changes.
