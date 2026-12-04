@@ -10,7 +10,7 @@ Anyone who opens an issue, starts a discussion, improves the documentation, revi
 
 ### Maintainers
 
-Maintainers have write access to the repository. They triage issues and discussions, review and merge pull requests, publish releases and look after the long-term health of the project. The current maintainers are listed in [MAINTAINERS.md](MAINTAINERS.md) and in [`.github/CODEOWNERS`](.github/CODEOWNERS).
+Maintainers have write access to the repository. They triage issues and discussions, review and merge pull requests, publish releases and look after the long-term health of the project. The current maintainers are listed in [MAINTAINERS.md](MAINTAINERS.md). Maintainers who have write access are also code owners in [`.github/CODEOWNERS`](.github/CODEOWNERS), which routes review requests.
 
 ## Decision making
 

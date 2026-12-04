@@ -1,13 +1,14 @@
 # Code owners are requested for review automatically when a pull request touches
-# a file they own. Owners listed on the same line share ownership of the pattern.
-# Every owner needs write access to the repository for review requests to be sent.
-# Keep this file in sync with MAINTAINERS.md and GOVERNANCE.md.
+# a file they own. Every owner needs write access to the repository, otherwise
+# GitHub reports the line as an error and ignores the owner.
+# Add Yogesh Prajapati (@YogeshPraj) to the patterns below once he has write access.
+# Keep this file in sync with MAINTAINERS.md.
 
-# Default owners for everything in the repository.
-*           @bhalpurunjay @YogeshPraj
+# Default owner for everything in the repository.
+*           @bhalpurunjay
 
 # Explicit ownership of the main areas (kept so ownership can diverge later).
-/src/       @bhalpurunjay @YogeshPraj
-/test/      @bhalpurunjay @YogeshPraj
-/docs/      @bhalpurunjay @YogeshPraj
-/.github/   @bhalpurunjay @YogeshPraj
+/src/       @bhalpurunjay
+/test/      @bhalpurunjay
+/docs/      @bhalpurunjay
+/.github/   @bhalpurunjay
