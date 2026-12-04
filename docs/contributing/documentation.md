@@ -68,4 +68,19 @@ Commit the changed `.svg` files together with the page.
 - Run the code samples you added or changed.
 - Check every link and image path you added.
 - If you changed a diagram, run `npm run render` and `npm run check`.
+- Build the site with the strict commands below and fix every warning.
 - Add a `CHANGELOG.md` entry for user-visible behavior changes.
+
+## Building the documentation site
+
+The site is generated with [DocFX](https://dotnet.github.io/docfx/). It is pinned in `.config/dotnet-tools.json`, and the configuration is `docs/docfx.json`. The API reference is generated from the XML documentation comments in `src/RulesEngine`, so every public member needs one (a missing comment fails the library build).
+
+```shell
+dotnet tool restore
+cd docs
+dotnet docfx metadata docfx.json          # generates docs/api from the XML comments
+dotnet docfx build docfx.json --warningsAsErrors   # builds docs/_site and fails on broken links or references
+dotnet docfx serve _site                  # optional: browse the site at http://localhost:8080
+```
+
+`docs/api` and `docs/_site` are generated and are not committed. When you add a page, add it to the `toc.yml` of its folder.

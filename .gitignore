@@ -263,7 +263,9 @@ FakesAssemblies/
 .ntvs_analysis.dat
 node_modules/
 
-# Visual Studio 6 build log
+# Generated documentation site (DocFX)
+docs/_site/
+docs/api/
 *.plg
 
 # Visual Studio 6 workspace options file
