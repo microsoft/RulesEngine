@@ -86,8 +86,8 @@
       },
       "FastExpressionCompiler": {
         "type": "Transitive",
-        "resolved": "5.0.3",
-        "contentHash": "f0V8LPF/+8J8dHsjHdieFhSdilCXsrEBviQH0kdapTMiHU2Dc23gq5np7szea6l5HSRt2knommL6p0C1ifOKCg=="
+        "resolved": "6.0.0",
+        "contentHash": "EvY3eiWFnSYAUd4F4zvt3VTe8z75XxfqEUW3Fp2SsM1El4rfSNzah49/DLk6VlkL5yOLHZXf6XL19HQrcgTDxg=="
       },
       "FluentValidation": {
         "type": "Transitive",
@@ -189,7 +189,7 @@
       "rulesengine": {
         "type": "Project",
         "dependencies": {
-          "FastExpressionCompiler": "[5.0.3, )",
+          "FastExpressionCompiler": "[6.0.0, )",
           "FluentValidation": "[11.11.0, )",
           "System.Linq.Dynamic.Core": "[1.6.7, )"
         }
@@ -286,8 +286,8 @@
       },
       "FastExpressionCompiler": {
         "type": "Transitive",
-        "resolved": "5.0.3",
-        "contentHash": "f0V8LPF/+8J8dHsjHdieFhSdilCXsrEBviQH0kdapTMiHU2Dc23gq5np7szea6l5HSRt2knommL6p0C1ifOKCg=="
+        "resolved": "6.0.0",
+        "contentHash": "EvY3eiWFnSYAUd4F4zvt3VTe8z75XxfqEUW3Fp2SsM1El4rfSNzah49/DLk6VlkL5yOLHZXf6XL19HQrcgTDxg=="
       },
       "FluentValidation": {
         "type": "Transitive",
@@ -404,7 +404,7 @@
       "rulesengine": {
         "type": "Project",
         "dependencies": {
-          "FastExpressionCompiler": "[5.0.3, )",
+          "FastExpressionCompiler": "[6.0.0, )",
           "FluentValidation": "[11.11.0, )",
           "System.Linq.Dynamic.Core": "[1.6.7, )",
           "System.Text.Json": "[9.0.7, )"
@@ -499,8 +499,8 @@
       },
       "FastExpressionCompiler": {
         "type": "Transitive",
-        "resolved": "5.0.3",
-        "contentHash": "f0V8LPF/+8J8dHsjHdieFhSdilCXsrEBviQH0kdapTMiHU2Dc23gq5np7szea6l5HSRt2knommL6p0C1ifOKCg=="
+        "resolved": "6.0.0",
+        "contentHash": "EvY3eiWFnSYAUd4F4zvt3VTe8z75XxfqEUW3Fp2SsM1El4rfSNzah49/DLk6VlkL5yOLHZXf6XL19HQrcgTDxg=="
       },
       "FluentValidation": {
         "type": "Transitive",
@@ -607,7 +607,7 @@
       "rulesengine": {
         "type": "Project",
         "dependencies": {
-          "FastExpressionCompiler": "[5.0.3, )",
+          "FastExpressionCompiler": "[6.0.0, )",
           "FluentValidation": "[11.11.0, )",
           "System.Linq.Dynamic.Core": "[1.6.7, )",
           "System.Text.Json": "[9.0.1, )"
@@ -698,8 +698,8 @@
       },
       "FastExpressionCompiler": {
         "type": "Transitive",
-        "resolved": "5.0.3",
-        "contentHash": "f0V8LPF/+8J8dHsjHdieFhSdilCXsrEBviQH0kdapTMiHU2Dc23gq5np7szea6l5HSRt2knommL6p0C1ifOKCg=="
+        "resolved": "6.0.0",
+        "contentHash": "EvY3eiWFnSYAUd4F4zvt3VTe8z75XxfqEUW3Fp2SsM1El4rfSNzah49/DLk6VlkL5yOLHZXf6XL19HQrcgTDxg=="
       },
       "FluentValidation": {
         "type": "Transitive",
@@ -796,7 +796,7 @@
       "rulesengine": {
         "type": "Project",
         "dependencies": {
-          "FastExpressionCompiler": "[5.0.3, )",
+          "FastExpressionCompiler": "[6.0.0, )",
           "FluentValidation": "[11.11.0, )",
           "System.Linq.Dynamic.Core": "[1.6.7, )"
         }
