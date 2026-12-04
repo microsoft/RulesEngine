@@ -37,7 +37,7 @@ jobs:
             10.0.x
 
       - name: Restore dependencies
-        run: dotnet restore src/RulesEngine/RulesEngine.csproj
+        run: dotnet restore src/RulesEngine/RulesEngine.csproj --locked-mode
 
       - name: Build signed
         shell: pwsh

@@ -43,6 +43,10 @@ To run the tests for a single target framework:
 dotnet test test/RulesEngine.UnitTest/RulesEngine.UnitTest.csproj --framework net8.0
 ```
 
+### Dependencies and lock files
+
+Every project has a committed `packages.lock.json`, and CI restores in locked mode (`dotnet restore --locked-mode`), so a build only ever uses the exact packages, with the exact content hashes, that were reviewed. If you add, remove or update a package, run `dotnet restore RulesEngine.sln` locally and commit the changed `packages.lock.json` files with your change. If CI fails with `NU1004` (the lock file is out of date), run `dotnet restore RulesEngine.sln --force-evaluate` and commit the result. This also applies to Dependabot pull requests that only changed a project file.
+
 ### Coverage
 
 CI fails when line coverage drops below **94%**. To check it locally after running the tests with the coverage collector:

@@ -5,6 +5,13 @@
     <AssemblyOriginatorKeyFile>..\..\signing\RulesEngine-publicKey.snk</AssemblyOriginatorKeyFile>
     <DelaySign>True</DelaySign>
   </PropertyGroup>
+  <PropertyGroup Label="DependencyPinning">
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+  </PropertyGroup>
+  <!-- In CI a restore must match packages.lock.json exactly; locally it can still update the file. -->
+  <PropertyGroup Condition="'$(CI)' == 'true'">
+    <RestoreLockedMode>true</RestoreLockedMode>
+  </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="AutoFixture" Version="5.0.0-preview0012" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.12.0" />
