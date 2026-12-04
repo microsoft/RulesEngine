@@ -49,7 +49,7 @@ _Figure 1. One call to `ExecuteAllRulesAsync`._
 5. **Format error messages** for failed rules (see [Error handling](../reference/error-handling.md)).
 6. **Run actions** when `AutoExecuteActions` is `true`. Child results run their actions before their parent.
 
-`ExecuteActionWorkflowAsync` follows the same compile step but runs one named top-level rule and always runs its action.
+`ExecuteActionWorkflowAsync` follows the same compile step but runs one named top-level rule and always runs its action. `ExecuteRuleAsync` also evaluates one named top-level rule, but otherwise follows steps 3 to 6 exactly, including the `AutoExecuteActions` setting, and returns its `RuleResultTree`.
 
 ## What compiling a workflow involves
 

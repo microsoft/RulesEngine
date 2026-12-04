@@ -21,6 +21,9 @@ The engine copies the settings you pass. See the [ReSettings reference](resettin
 | `ValueTask<List<RuleResultTree>> ExecuteAllRulesAsync(string workflowName, params object[] inputs)` | Evaluate every enabled rule. Inputs are named `input1`, `input2`, ... |
 | `ValueTask<List<RuleResultTree>> ExecuteAllRulesAsync(string workflowName, params RuleParameter[] ruleParams)` | Same, with your own input names. |
 | `ValueTask<List<RuleResultTree>> ExecuteAllRulesAsync(string workflowName, RuleParameter[] ruleParams, CancellationToken cancellationToken)` | Same, with cooperative cancellation between rules and before each action. |
+| `ValueTask<RuleResultTree> ExecuteRuleAsync(string workflowName, string ruleName, params object[] inputs)` | Evaluate only the named top-level rule and return its result. Same pipeline as `ExecuteAllRulesAsync` (global parameters, formatted error messages, actions when `AutoExecuteActions` is `true`). |
+| `ValueTask<RuleResultTree> ExecuteRuleAsync(string workflowName, string ruleName, params RuleParameter[] ruleParams)` | Same, with your own input names. |
+| `ValueTask<RuleResultTree> ExecuteRuleAsync(string workflowName, string ruleName, RuleParameter[] ruleParams, CancellationToken cancellationToken)` | Same, with cooperative cancellation. |
 | `ValueTask<ActionRuleResult> ExecuteActionWorkflowAsync(string workflowName, string ruleName, RuleParameter[] ruleParameters)` | Evaluate one top-level rule and always run its action. |
 | `void AddWorkflow(params Workflow[] workflows)` | Validate and add. Throws `RuleValidationException` if invalid or if the name exists. |
 | `void AddOrUpdateWorkflow(params Workflow[] workflows)` | Validate and add or replace. |

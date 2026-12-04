@@ -150,6 +150,38 @@ namespace RulesEngine
             return ruleResultList;
         }
 
+        /// <inheritdoc />
+        public async ValueTask<RuleResultTree> ExecuteRuleAsync(string workflowName, string ruleName, params object[] inputs)
+        {
+            var ruleParams = new List<RuleParameter>();
+
+            for (var i = 0; i < inputs.Length; i++)
+            {
+                ruleParams.Add(new RuleParameter($"input{i + 1}", inputs[i]));
+            }
+
+            return await ExecuteRuleAsync(workflowName, ruleName, ruleParams.ToArray(), default);
+        }
+
+        /// <inheritdoc />
+        public async ValueTask<RuleResultTree> ExecuteRuleAsync(string workflowName, string ruleName, params RuleParameter[] ruleParams)
+        {
+            return await ExecuteRuleAsync(workflowName, ruleName, ruleParams, default);
+        }
+
+        /// <inheritdoc />
+        public async ValueTask<RuleResultTree> ExecuteRuleAsync(string workflowName, string ruleName, RuleParameter[] ruleParams, CancellationToken cancellationToken)
+        {
+            var sortedRuleParams = ruleParams.ToList();
+            sortedRuleParams.Sort((RuleParameter a, RuleParameter b) => string.Compare(a.Name, b.Name));
+            var ruleResultList = ValidateWorkflowAndExecuteRule(workflowName, sortedRuleParams.ToArray(), cancellationToken, ruleName);
+            if (_reSettings.AutoExecuteActions)
+            {
+                await ExecuteActionAsync(ruleResultList, cancellationToken);
+            }
+            return ruleResultList[0];
+        }
+
         private async ValueTask ExecuteActionAsync(IEnumerable<RuleResultTree> ruleResultList, CancellationToken cancellationToken = default)
         {
             foreach (var ruleResult in ruleResultList)
@@ -370,14 +402,15 @@ namespace RulesEngine
         /// <param name="workflowName">workflow name</param>
         /// <param name="ruleParams">The inputs.</param>
         /// <param name="cancellationToken">Observed between rules and before each action.</param>
+        /// <param name="ruleName">When set, only this rule is executed.</param>
         /// <returns>list of rule result set</returns>
-        private List<RuleResultTree> ValidateWorkflowAndExecuteRule(string workflowName, RuleParameter[] ruleParams, CancellationToken cancellationToken = default)
+        private List<RuleResultTree> ValidateWorkflowAndExecuteRule(string workflowName, RuleParameter[] ruleParams, CancellationToken cancellationToken = default, string ruleName = null)
         {
             List<RuleResultTree> result;
 
             if (RegisterRule(workflowName, ruleParams))
             {
-                result = ExecuteAllRuleByWorkflow(workflowName, ruleParams, cancellationToken);
+                result = ExecuteAllRuleByWorkflow(workflowName, ruleParams, cancellationToken, ruleName);
             }
             else
             {
@@ -548,12 +581,23 @@ namespace RulesEngine
         /// <param name="workflowName">The workflow name.</param>
         /// <param name="ruleParameters">The inputs.</param>
         /// <param name="cancellationToken">Observed between rules.</param>
+        /// <param name="ruleName">When set, only this rule is executed.</param>
         /// <returns>list of rule result set</returns>
-        private List<RuleResultTree> ExecuteAllRuleByWorkflow(string workflowName, RuleParameter[] ruleParameters, CancellationToken cancellationToken = default)
+        private List<RuleResultTree> ExecuteAllRuleByWorkflow(string workflowName, RuleParameter[] ruleParameters, CancellationToken cancellationToken = default, string ruleName = null)
         {
             var result = new List<RuleResultTree>();
             var compiledRulesCacheKey = GetCompiledRulesKey(workflowName, ruleParameters);
-            var compiledRules = _rulesCache.GetCompiledRules(compiledRulesCacheKey);
+            IEnumerable<KeyValuePair<string, RuleFunc<RuleResultTree>>> compiledRules = _rulesCache.GetCompiledRules(compiledRulesCacheKey);
+
+            if (ruleName != null)
+            {
+                var selectedRule = compiledRules.Where(c => c.Key == ruleName).ToList();
+                if (selectedRule.Count == 0)
+                {
+                    throw new ArgumentException($"Workflow `{workflowName}` does not contain any rule named `{ruleName}`");
+                }
+                compiledRules = selectedRule;
+            }
 
             RuleParameter[] extendedRuleParameters;
             Exception globalEvaluationException = null;

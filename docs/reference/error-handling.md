@@ -48,6 +48,7 @@ These problems are programming or configuration errors and are not affected by t
 | `AddWorkflow` with a name that already exists | `RuleValidationException`; use `AddOrUpdateWorkflow` to replace |
 | Executing a workflow that is not registered | `ArgumentException` |
 | `ExecuteActionWorkflowAsync` with an unknown rule name | `ArgumentException` |
+| `ExecuteRuleAsync` with an unknown or disabled rule name, or a workflow that is not registered | `ArgumentException` |
 | A rule refers to an action that is not registered | `KeyNotFoundException` |
 | `WorkflowsToInject` names a workflow that is not registered | `Exception` (``Could not find injected Workflow``) |
 | Circular `WorkflowsToInject` | `InvalidOperationException` |

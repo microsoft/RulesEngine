@@ -6,6 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ### Features
 - New `ReSettings.EnableAssemblyScanning` (default `true`). Set to `false` to opt out of scanning every AppDomain assembly for `[DynamicLinqType]`-marked types during rule expression parsing. When disabled, only the explicitly supplied `CustomTypes` (plus auto-registered input types) are available in expressions, avoiding the scan cost. Preserves existing behavior by default (#749).
+- New `ExecuteRuleAsync(workflowName, ruleName, inputs)` (with `RuleParameter[]` and `CancellationToken` overloads, also on `IRulesEngine`) evaluates a single top-level rule and returns its `RuleResultTree`, without evaluating the other rules of the workflow. It uses the same compiled-rule cache, global parameters, formatted error messages, actions and error settings as `ExecuteAllRulesAsync`. Based on the idea in #663.
 
 ### Fixes
 - `AutoRegisterInputType` no longer replaces `ReSettings.CustomTypes` with a new array on every workflow registration when no new types were discovered. The unconditional reassignment broke the `ReferenceEquals` cache in `RuleExpressionParser`, forcing a fresh `CustomTypeProvider` (and assembly scan) each time workflows were added (#749).

@@ -39,6 +39,41 @@ namespace RulesEngine.Interfaces
         ValueTask<List<RuleResultTree>> ExecuteAllRulesAsync(string workflowName, RuleParameter[] ruleParams, CancellationToken cancellationToken);
 
         /// <summary>
+        /// Evaluates one top-level rule of a workflow and returns its result. The other rules of the workflow are not evaluated.
+        /// Global parameters, formatted error messages, actions and the error settings work as in <c>ExecuteAllRulesAsync</c>.
+        /// </summary>
+        /// <param name="workflowName">The name of the workflow that contains the rule.</param>
+        /// <param name="ruleName">The name of the rule. It must be an enabled top-level rule of the workflow, including injected rules.</param>
+        /// <param name="inputs">A variable number of inputs</param>
+        /// <returns>The result of the rule, with the results of its nested rules in <c>ChildResults</c>.</returns>
+        /// <exception cref="System.ArgumentException">The workflow or the rule does not exist.</exception>
+        ValueTask<RuleResultTree> ExecuteRuleAsync(string workflowName, string ruleName, params object[] inputs);
+
+        /// <summary>
+        /// Evaluates one top-level rule of a workflow and returns its result. The other rules of the workflow are not evaluated.
+        /// Global parameters, formatted error messages, actions and the error settings work as in <c>ExecuteAllRulesAsync</c>.
+        /// </summary>
+        /// <param name="workflowName">The name of the workflow that contains the rule.</param>
+        /// <param name="ruleName">The name of the rule. It must be an enabled top-level rule of the workflow, including injected rules.</param>
+        /// <param name="ruleParams">A variable number of rule parameters</param>
+        /// <returns>The result of the rule, with the results of its nested rules in <c>ChildResults</c>.</returns>
+        /// <exception cref="System.ArgumentException">The workflow or the rule does not exist.</exception>
+        ValueTask<RuleResultTree> ExecuteRuleAsync(string workflowName, string ruleName, params RuleParameter[] ruleParams);
+
+        /// <summary>
+        /// Evaluates one top-level rule of a workflow with cooperative cancellation and returns its result.
+        /// The other rules of the workflow are not evaluated.
+        /// </summary>
+        /// <param name="workflowName">The name of the workflow that contains the rule.</param>
+        /// <param name="ruleName">The name of the rule. It must be an enabled top-level rule of the workflow, including injected rules.</param>
+        /// <param name="ruleParams">The rule parameters</param>
+        /// <param name="cancellationToken">Token observed before the rule and before each action</param>
+        /// <returns>The result of the rule, with the results of its nested rules in <c>ChildResults</c>.</returns>
+        /// <exception cref="System.ArgumentException">The workflow or the rule does not exist.</exception>
+        /// <exception cref="System.OperationCanceledException">The token was cancelled.</exception>
+        ValueTask<RuleResultTree> ExecuteRuleAsync(string workflowName, string ruleName, RuleParameter[] ruleParams, CancellationToken cancellationToken);
+
+        /// <summary>
         /// Evaluates one top-level rule of a workflow and always runs its action (even when
         /// <c>ReSettings.AutoExecuteActions</c> is <c>false</c>).
         /// </summary>

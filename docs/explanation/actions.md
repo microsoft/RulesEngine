@@ -85,6 +85,8 @@ var settings = new ReSettings
 | --- | --- |
 | `ExecuteAllRulesAsync` with `AutoExecuteActions = true` (default) | Run for every result, children before their parent. |
 | `ExecuteAllRulesAsync` with `AutoExecuteActions = false` | Not run. Run them yourself with `ExecuteActionWorkflowAsync`. |
+| `ExecuteRuleAsync` with `AutoExecuteActions = true` (default) | Run for the one rule's result, children before the rule. |
+| `ExecuteRuleAsync` with `AutoExecuteActions = false` | Not run. |
 | `ExecuteActionWorkflowAsync` | Always runs the named rule's action. |
 
 For how action exceptions are reported, see [Error handling](../reference/error-handling.md).
