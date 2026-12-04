@@ -1,0 +1,19 @@
+{
+  "theme": "default",
+  "htmlLabels": false,
+  "themeVariables": {
+    "fontFamily": "Segoe UI, Helvetica, Arial, sans-serif"
+  },
+  "flowchart": {
+    "htmlLabels": false,
+    "curve": "basis",
+    "wrappingWidth": 320
+  },
+  "sequence": {
+    "mirrorActors": false
+  },
+  "class": {
+    "htmlLabels": false
+  },
+  "securityLevel": "strict"
+}

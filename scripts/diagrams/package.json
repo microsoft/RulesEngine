@@ -1,0 +1,16 @@
+{
+  "name": "rulesengine-diagrams",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Exports the Mermaid diagrams embedded in the RulesEngine documentation to SVG (used by the NuGet package README) and verifies that the exports are up to date.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "render": "node render-diagrams.mjs",
+    "validate": "node render-diagrams.mjs --validate",
+    "check": "node render-diagrams.mjs --check"
+  },
+  "devDependencies": {
+    "@mermaid-js/mermaid-cli": "12.2.0"
+  }
+}
