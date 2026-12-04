@@ -10,11 +10,20 @@ using System.Threading.Tasks;
 
 namespace RulesEngine.Actions
 {
+    /// <summary>
+    /// The built-in <c>EvaluateRule</c> action. Runs another rule (and that rule's action) and returns its output.
+    /// The context needs <c>workflowName</c> and <c>ruleName</c>, and accepts <c>inputFilter</c> and <c>additionalInputs</c>.
+    /// </summary>
     public class EvaluateRuleAction : ActionBase
     {
         private readonly RulesEngine _ruleEngine;
         private readonly RuleExpressionParser _ruleExpressionParser;
 
+        /// <summary>
+        /// Initializes a new instance of the <see cref="EvaluateRuleAction"/> class.
+        /// </summary>
+        /// <param name="ruleEngine">The engine that runs the target rule.</param>
+        /// <param name="ruleExpressionParser">The parser that evaluates <c>additionalInputs</c> expressions.</param>
         public EvaluateRuleAction(RulesEngine ruleEngine, RuleExpressionParser ruleExpressionParser)
         {
             _ruleEngine = ruleEngine;
@@ -38,6 +47,7 @@ namespace RulesEngine.Actions
             };
         }
 
+        /// <inheritdoc />
         public async override ValueTask<object> Run(ActionContext context, RuleParameter[] ruleParameters)
         {
             var workflowName = context.GetContext<string>("workflowName");
