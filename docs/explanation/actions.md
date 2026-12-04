@@ -33,8 +33,12 @@ _Figure 1. How an action is selected and run._
 Evaluates `Context.expression` and returns the value as `Output`. The expression can use the rule's inputs, including global and local parameters.
 
 ```json
-"Actions": {
-  "OnSuccess": { "Name": "OutputExpression", "Context": { "expression": "input1.TotalBilled * 0.9" } }
+{
+  "RuleName": "GiveDiscount",
+  "Expression": "input1.TotalBilled > 1000",
+  "Actions": {
+    "OnSuccess": { "Name": "OutputExpression", "Context": { "expression": "input1.TotalBilled * 0.9" } }
+  }
 }
 ```
 
