@@ -12,6 +12,11 @@ updates:
     #   - reviewer_one
     cooldown:
       default-days: 7
+    # All github/codeql-action steps in a workflow must use the same version, so update them together.
+    groups:
+      codeql-action:
+        patterns:
+          - "github/codeql-action/*"
   - package-ecosystem: "nuget"
     # location of package manifests
     directory: "/"
