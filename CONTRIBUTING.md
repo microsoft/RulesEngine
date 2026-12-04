@@ -103,4 +103,4 @@ Write clear, imperative commit and pull request titles that reference the issue 
 
 ## Releases
 
-Maintainers publish releases; contributors do not need to bump versions. See [GOVERNANCE.md](GOVERNANCE.md) for how releases are made.
+Maintainers publish releases; contributors do not need to bump versions. See [GOVERNANCE.md](GOVERNANCE.md) for how releases are made, signed and verified.

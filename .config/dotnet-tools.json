@@ -15,6 +15,13 @@
         "docfx"
       ],
       "rollForward": false
+    },
+    "cyclonedx": {
+      "version": "6.3.2",
+      "commands": [
+        "dotnet-CycloneDX"
+      ],
+      "rollForward": false
     }
   }
 }

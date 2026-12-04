@@ -8,17 +8,23 @@ on:
         required: false
         default: 'true'
         type: boolean
+      dry_run:
+        description: 'Dry run: build, create the SBOM and sign, but do not push to nuget.org or create a GitHub release'
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
 
 jobs:
   publish:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
-    environment: release
+    if: github.event_name == 'workflow_dispatch' && (github.ref == 'refs/heads/main' || inputs.dry_run)
+    environment: ${{ inputs.dry_run && 'dry-run' || 'release' }}
     runs-on: ubuntu-latest
     permissions:
-      contents: read
+      contents: write   # create the tag and the GitHub release
+      id-token: write   # keyless Sigstore signing of the release assets
 
     steps:
       - name: Checkout
@@ -26,6 +32,7 @@ jobs:
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Setup .NET
         uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
@@ -39,7 +46,12 @@ jobs:
       - name: Restore dependencies
         run: dotnet restore src/RulesEngine/RulesEngine.csproj --locked-mode
 
+      - name: Build (dry run, unsigned assembly)
+        if: ${{ inputs.dry_run }}
+        run: dotnet build src/RulesEngine/RulesEngine.csproj --configuration Release --no-restore -p:ContinuousIntegrationBuild=true
+
       - name: Build signed
+        if: ${{ !inputs.dry_run }}
         shell: pwsh
         env:
           NUGET_SIGNING_KEY: ${{ secrets.NUGET_SIGNING_KEY }}
@@ -60,7 +72,56 @@ jobs:
           -p:ContinuousIntegrationBuild=true
           --output ./artifacts
 
+      - name: Read the package version
+        id: version
+        shell: pwsh
+        run: |
+          $version = ([xml](Get-Content src/RulesEngine/RulesEngine.csproj)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
+          if ($version -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$') { throw "Unexpected version '$version'" }
+          "value=$version" >> $env:GITHUB_OUTPUT
+
+      - name: Create the SBOM (CycloneDX)
+        env:
+          VERSION: ${{ steps.version.outputs.value }}
+        run: |
+          dotnet tool restore
+          dotnet dotnet-CycloneDX src/RulesEngine/RulesEngine.csproj \
+            --output ./artifacts \
+            --filename "RulesEngine-${VERSION}.cdx.json" \
+            --output-format Json \
+            --configuration Release \
+            --exclude-dev \
+            --set-name RulesEngine \
+            --set-version "$VERSION" \
+            --set-type Library
+
+      - name: Install cosign
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+
+      - name: Sign the package and the SBOM with Sigstore
+        env:
+          WORKFLOW_IDENTITY: https://github.com/${{ github.repository }}/.github/workflows/publish-nuget.yml@${{ github.ref }}
+        run: |
+          # Keyless signing: the certificate binds each signature to this workflow run. The bundle holds the
+          # signature, the certificate and the transparency-log entry. Each bundle is verified right away.
+          for file in ./artifacts/*.nupkg ./artifacts/*.cdx.json; do
+            cosign sign-blob --yes --bundle "${file}.sigstore.json" "$file"
+            cosign verify-blob \
+              --bundle "${file}.sigstore.json" \
+              --certificate-identity "$WORKFLOW_IDENTITY" \
+              --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+              "$file"
+          done
+
+      - name: Upload the release assets as a workflow artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-assets
+          path: ./artifacts/*
+          if-no-files-found: error
+
       - name: Push packages to nuget.org
+        if: ${{ !inputs.dry_run }}
         env:
           NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
         run: |
@@ -75,3 +136,24 @@ jobs:
               --source https://api.nuget.org/v3/index.json \
               --skip-duplicate
           fi
+
+      - name: Create the GitHub release
+        if: ${{ !inputs.dry_run }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.value }}
+          COMMIT: ${{ github.sha }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          tag="v${VERSION}"
+          if gh release view "$tag" --repo "$REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $tag already exists; leaving it unchanged."
+            exit 0
+          fi
+          notes="NuGet package: https://www.nuget.org/packages/RulesEngine/${VERSION}"$'\n\n'"Release notes: https://github.com/${REPOSITORY}/blob/main/CHANGELOG.md"$'\n\n'"Each \`.sigstore.json\` file is a Sigstore bundle that signs the file with the same name (the package and the CycloneDX SBOM). To verify, see the Releases section of GOVERNANCE.md."
+          gh release create "$tag" \
+            ./artifacts/*.nupkg ./artifacts/*.snupkg ./artifacts/*.cdx.json ./artifacts/*.sigstore.json \
+            --repo "$REPOSITORY" \
+            --target "$COMMIT" \
+            --title "RulesEngine ${VERSION}" \
+            --notes "$notes"

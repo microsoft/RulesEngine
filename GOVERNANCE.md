@@ -22,6 +22,17 @@ Maintainers have write access to the repository. They triage issues and discussi
 
 Maintainers publish packages to NuGet by manually running the `publish-nuget` workflow from the `main` branch. The workflow runs in the protected `release` environment and uses signing and publishing secrets that only maintainers can access. User-visible changes are recorded in [CHANGELOG.md](CHANGELOG.md).
 
+Each run also creates a GitHub release `v<version>` (version from `RulesEngine.csproj`) that holds the package, the symbols package, a [CycloneDX](https://cyclonedx.org) software bill of materials (`*.cdx.json`) and a [Sigstore](https://www.sigstore.dev) signature bundle (`*.sigstore.json`) for the package and the SBOM. Running the workflow with **dry_run** checked builds, creates the SBOM and signs, then stops: it does not push to nuget.org or create a release. To verify a downloaded package with [cosign](https://docs.sigstore.dev/cosign/):
+
+```bash
+cosign verify-blob RulesEngine.<version>.nupkg \
+  --bundle RulesEngine.<version>.nupkg.sigstore.json \
+  --certificate-identity "https://github.com/microsoft/RulesEngine/.github/workflows/publish-nuget.yml@refs/heads/main" \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+```
+
+The signature covers the package file attached to the release; nuget.org adds its own repository signature to the copy it serves.
+
 ## Becoming a maintainer
 
 Contributors who make consistently high-quality changes and reviews, and show good judgment about the project's direction, can be nominated by a current maintainer. A nomination is accepted when all current maintainers agree. The new maintainer is then added to [MAINTAINERS.md](MAINTAINERS.md) and [`.github/CODEOWNERS`](.github/CODEOWNERS) and is granted repository write access, subject to the policies of the `microsoft` GitHub organization.
