@@ -1,0 +1,14 @@
+- name: Getting started
+  href: getting-started/
+- name: How-to guides
+  href: how-to/
+- name: Reference
+  href: reference/
+- name: Explanation
+  href: explanation/
+- name: API
+  href: api/
+- name: Decisions
+  href: decisions/
+- name: Contribute
+  href: contributing/

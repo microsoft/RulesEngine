@@ -1,0 +1,10 @@
+- name: Load rules
+  href: load-rules.md
+- name: Custom types and actions
+  href: custom-types-and-actions.md
+- name: Performance
+  href: performance.md
+- name: Troubleshooting
+  href: troubleshooting.md
+- name: Upgrade guide
+  href: upgrade.md

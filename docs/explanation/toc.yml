@@ -1,0 +1,12 @@
+- name: Architecture
+  href: architecture.md
+- name: Evaluation pipeline
+  href: evaluation-pipeline.md
+- name: Caching and invalidation
+  href: caching-and-invalidation.md
+- name: How inputs are typed
+  href: how-inputs-are-typed.md
+- name: Type security model
+  href: type-security-model.md
+- name: Actions
+  href: actions.md
