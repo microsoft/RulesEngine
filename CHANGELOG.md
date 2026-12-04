@@ -9,6 +9,12 @@ All notable changes to this project will be documented in this file.
 
 ### Fixes
 - `AutoRegisterInputType` no longer replaces `ReSettings.CustomTypes` with a new array on every workflow registration when no new types were discovered. The unconditional reassignment broke the `ReferenceEquals` cache in `RuleExpressionParser`, forcing a fresh `CustomTypeProvider` (and assembly scan) each time workflows were added (#749).
+- Workflows that use `WorkflowsToInject` no longer mutate the cached `Workflow.Rules` in place when they are resolved, which duplicated injected rules and threw "An item with the same key has already been added" on later executions. Circular `WorkflowsToInject` references now throw `InvalidOperationException` instead of overflowing the stack (#755).
+- Compiled-rule cache keys now use the full type name of each input, so inputs such as `List<int>` and `List<string>`, or same-named types in different scopes, no longer share (and break) a cached compiled rule (#756).
+- `ErrorMessage` placeholders are formatted for failed nested child rules as well as top-level rules, and objects with circular references no longer break message formatting (#757).
+- `RemoveWorkflow` no longer evicts compiled rules of other workflows whose name starts with the removed name (for example removing `A` while `A-B` exists), and a workflow update that removes or breaks its `GlobalParams` no longer keeps running the previous version's compiled globals (#758).
+- Nested rule `Operator` values are parsed case-insensitively at compile time, matching the validator, so `and`, `andalso`, `or` and `orelse` evaluate their child rules (#759).
+- The `EvaluateRule` action no longer fails when the target workflow declares `GlobalParams`. Forwarded values with the same name as one of the target workflow's own global parameters are dropped, because the target recomputes them (#626, #760).
 
 ## [6.0.1]
 
