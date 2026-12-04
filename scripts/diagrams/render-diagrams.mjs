@@ -73,6 +73,15 @@ function loadDiagrams() {
     let pendingLine = -1;
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i];
+      // Skip fenced blocks that are not diagrams (for example an example shown inside a four-backtick fence).
+      const openFence = /^\s*(`{3,})\s*([^\s`]*)\s*$/.exec(line);
+      if (openFence && !(openFence[1].length === 3 && openFence[2] === 'mermaid')) {
+        const closing = new RegExp('^\\s*`{' + openFence[1].length + ',}\\s*$');
+        for (i = i + 1; i < lines.length && !closing.test(lines[i]); i++) {
+          // consume the block
+        }
+        continue;
+      }
       const marker = markerPattern.exec(line);
       if (marker) {
         if (pendingName) {
