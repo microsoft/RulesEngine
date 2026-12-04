@@ -20,10 +20,16 @@ on:
   schedule:
     - cron: '22 15 * * 4'
 
+permissions:
+  contents: read
+
 jobs:
   analyze:
     name: Analyze
     runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
 
     strategy:
       fail-fast: false

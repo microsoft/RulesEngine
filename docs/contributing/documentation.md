@@ -84,3 +84,26 @@ dotnet docfx serve _site                  # optional: browse the site at http://
 ```
 
 `docs/api` and `docs/_site` are generated and are not committed. When you add a page, add it to the `toc.yml` of its folder.
+
+## Checks that run in CI
+
+The [`docs` workflow](https://github.com/microsoft/RulesEngine/blob/main/.github/workflows/docs.yml) runs on every pull request and push to `main` that touches Markdown, `docs/`, `src/` or the diagram tooling. All of it can be reproduced locally.
+
+| Check | What it catches | Run it locally |
+| --- | --- | --- |
+| Markdown lint | Broken link fragments and reference definitions, empty links, missing code-fence languages and image alt text, malformed tables, skipped heading levels. Configured in `.markdownlint-cli2.jsonc`. | `npx markdownlint-cli2` from the repository root |
+| Diagram exports | A Mermaid diagram changed without regenerating its SVG, or an orphaned SVG. | `node scripts/diagrams/render-diagrams.mjs --check` |
+| Local links | A relative link to a file or a heading that does not exist. | `lychee --offline --include-fragments '**/*.md'` |
+| Site build | Any DocFX warning: broken cross-references, invalid XML comments, missing pages. | the two `docfx` commands above |
+
+A separate workflow, `docs-external-links`, checks every link to an external site once a week (and on demand), so a third-party outage cannot block a pull request. When it fails, fix the link, or exclude it in the workflow if the site only refuses automated requests.
+
+## Publishing the site (maintainers)
+
+The `docs` workflow builds the site on every run and deploys it to GitHub Pages from `main`. The deploy step is off until a maintainer enables it once:
+
+1. In **Settings > Pages**, set **Source** to **GitHub Actions**. (It is currently *Deploy from a branch*, which serves the Jekyll theme from `docs/`.)
+2. In **Settings > Secrets and variables > Actions > Variables**, create the repository variable `DOCS_DEPLOY` with the value `true`.
+3. Run the `docs` workflow from the Actions tab (or push a docs change to `main`) and open the Pages URL from the deploy job.
+
+To publish nothing again, delete the variable or set it to anything other than `true`.

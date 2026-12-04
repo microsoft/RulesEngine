@@ -1,0 +1,36 @@
+name: docs-external-links
+
+# Checks every link to an external site in the Markdown files. It runs weekly instead of on pull requests so
+# that an outage or a rate limit at a third-party site cannot block unrelated changes. When it fails, open the job
+# summary: fix the link, or add it to the exclusions below when the site only blocks automated requests.
+
+on:
+  schedule:
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  external-links:
+    name: Check external links
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check external links
+        uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
+        with:
+          lycheeVersion: v0.24.2
+          # 403 and 429 mean the site refused an automated request, not that the link is broken.
+          args: >-
+            --no-progress --max-concurrency 8 --max-retries 3 --timeout 30
+            --accept '200..=299,403,429'
+            --exclude-path node_modules --exclude-path docs/_site --exclude-path docs/api
+            '**/*.md'
+          fail: true
+          jobSummary: true

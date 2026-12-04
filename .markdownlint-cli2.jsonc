@@ -1,0 +1,38 @@
+// Configuration for markdownlint-cli2 (run by .github/workflows/docs.yml).
+// Only rules that catch real defects are enabled: broken link fragments and reference definitions, empty links,
+// missing code-fence languages and image alt text, malformed tables, skipped heading levels and similar.
+// Pure style rules (line length, blank lines around lists and headings, and so on) are off because the existing
+// files, including the CHANGELOG, were written without them.
+{
+  "config": {
+    "default": false,
+    "MD001": true,
+    "MD003": { "style": "atx" },
+    "MD011": true,
+    "MD014": true,
+    "MD018": true,
+    "MD019": true,
+    "MD020": true,
+    "MD023": true,
+    "MD027": true,
+    "MD037": true,
+    "MD038": true,
+    "MD039": true,
+    "MD040": true,
+    "MD042": true,
+    "MD045": true,
+    "MD047": true,
+    "MD048": true,
+    "MD051": true,
+    "MD052": true,
+    "MD053": true,
+    "MD055": true,
+    "MD056": true
+  },
+  "globs": [ "**/*.md" ],
+  "ignores": [
+    "**/node_modules/**",
+    "docs/_site/**",
+    "docs/api/**"
+  ]
+}

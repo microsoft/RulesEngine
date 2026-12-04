@@ -1,0 +1,125 @@
+name: docs
+
+# Checks the documentation on every change and publishes the site from main.
+#   lint   - Markdown defects, diagram exports and local links (no network, so it is deterministic)
+#   site   - builds the DocFX site, including the API reference, and fails on any warning
+#   deploy - publishes the site to GitHub Pages from main. It runs only when the repository variable
+#            DOCS_DEPLOY is 'true' (see docs/contributing/documentation.md), so the workflow stays green
+#            until Pages has been switched to "GitHub Actions" in the repository settings.
+# Links to external sites are checked weekly by docs-external-links.yml, so a third-party outage cannot block a pull request.
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - '**/*.md'
+      - 'docs/**'
+      - 'src/**'
+      - 'scripts/diagrams/**'
+      - '.config/dotnet-tools.json'
+      - '.markdownlint-cli2.jsonc'
+      - 'global.json'
+      - '.github/workflows/docs.yml'
+  pull_request:
+    branches: [ main ]
+    paths:
+      - '**/*.md'
+      - 'docs/**'
+      - 'src/**'
+      - 'scripts/diagrams/**'
+      - '.config/dotnet-tools.json'
+      - '.markdownlint-cli2.jsonc'
+      - 'global.json'
+      - '.github/workflows/docs.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docs-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  lint:
+    name: Lint documentation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
+      - name: Markdown lint
+        run: npx --yes markdownlint-cli2@0.24.2
+
+      - name: Diagram exports are up to date
+        run: node scripts/diagrams/render-diagrams.mjs --check
+
+      - name: Check local links and anchors
+        uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
+        with:
+          lycheeVersion: v0.24.2
+          args: >-
+            --offline --no-progress --include-fragments
+            --exclude-path node_modules --exclude-path docs/_site --exclude-path docs/api
+            '**/*.md'
+          fail: true
+          jobSummary: true
+
+  site:
+    name: Build site
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+        with:
+          global-json-file: global.json
+
+      - name: Restore tools
+        run: dotnet tool restore
+
+      # Two steps: the metadata step loads the project, and NuGet vulnerability advisories reported there
+      # must not fail the documentation build. The strict flag belongs on the build step, which is where
+      # broken links and unresolved references are reported.
+      - name: Generate API metadata
+        working-directory: docs
+        run: dotnet docfx metadata docfx.json
+
+      - name: Build site
+        working-directory: docs
+        run: dotnet docfx build docfx.json --warningsAsErrors
+
+      - name: Upload site
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: docs/_site
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: [ lint, site ]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.DOCS_DEPLOY == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
