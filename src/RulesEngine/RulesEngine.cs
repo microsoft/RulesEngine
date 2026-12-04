@@ -23,8 +23,8 @@ namespace RulesEngine
     using System.Text.Json.Nodes;
 
     /// <summary>
-    /// Evaluates workflows of rules against inputs. Register workflows with the constructor or <see cref="AddWorkflow"/>,
-    /// then call <see cref="ExecuteAllRulesAsync(string, object[])"/>. Compiled rules are cached inside the instance, so create
+    /// Evaluates workflows of rules against inputs. Register workflows with the constructor or <c>AddWorkflow</c>,
+    /// then call <c>ExecuteAllRulesAsync</c>. Compiled rules are cached inside the instance, so create
     /// one engine and reuse it.
     /// </summary>
     /// <seealso cref="IRulesEngine" />
@@ -68,7 +68,7 @@ namespace RulesEngine
         }
 
         /// <summary>
-        /// Initializes a new instance of the <see cref="RulesEngine"/> class without workflows. Add them with <see cref="AddWorkflow"/>.
+        /// Initializes a new instance of the <see cref="RulesEngine"/> class without workflows. Add them with <c>AddWorkflow</c>.
         /// </summary>
         /// <param name="reSettings">The settings, or <c>null</c> for the defaults. The engine keeps a copy.</param>
         public RulesEngine(ReSettings reSettings = null)
