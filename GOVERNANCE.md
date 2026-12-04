@@ -1,0 +1,39 @@
+# Governance
+
+This document describes how RulesEngine is run today. It is intentionally lightweight and can be changed with a pull request that all maintainers approve.
+
+## Roles
+
+### Contributors
+
+Anyone who opens an issue, starts a discussion, improves the documentation, reviews a pull request or submits a change. Contributors follow [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md).
+
+### Maintainers
+
+Maintainers have write access to the repository. They triage issues and discussions, review and merge pull requests, publish releases and look after the long-term health of the project. The current maintainers are listed in [MAINTAINERS.md](MAINTAINERS.md) and in [`.github/CODEOWNERS`](.github/CODEOWNERS).
+
+## Decision making
+
+- **Everyday changes** (bug fixes, tests, documentation, internal refactoring) are merged when CI is green and a maintainer has approved the pull request. Whenever possible the reviewer is a maintainer other than the author.
+- **Significant changes** are discussed in an issue or discussion before they are implemented, and need approval from all maintainers. These are changes to the public API, the workflow JSON schema, default `ReSettings` values, documented behavior, supported target frameworks, or the release process.
+- **Disagreement** is resolved by discussion on the issue or pull request. If the maintainers cannot agree, the change is not merged and the existing behavior stands.
+
+## Releases
+
+Maintainers publish packages to NuGet by manually running the `publish-nuget` workflow from the `main` branch. The workflow runs in the protected `release` environment and uses signing and publishing secrets that only maintainers can access. User-visible changes are recorded in [CHANGELOG.md](CHANGELOG.md).
+
+## Becoming a maintainer
+
+Contributors who make consistently high-quality changes and reviews, and show good judgment about the project's direction, can be nominated by a current maintainer. A nomination is accepted when all current maintainers agree. The new maintainer is then added to [MAINTAINERS.md](MAINTAINERS.md) and [`.github/CODEOWNERS`](.github/CODEOWNERS) and is granted repository write access, subject to the policies of the `microsoft` GitHub organization.
+
+## Stepping down
+
+A maintainer can step down at any time by opening a pull request that removes them from [MAINTAINERS.md](MAINTAINERS.md) and [`.github/CODEOWNERS`](.github/CODEOWNERS).
+
+## Code of conduct and security
+
+All participation is covered by the [Code of Conduct](CODE_OF_CONDUCT.md). Security vulnerabilities are handled as described in [SECURITY.md](SECURITY.md).
+
+## Changing this document
+
+Propose changes with a pull request. The change takes effect when all maintainers have approved it.
