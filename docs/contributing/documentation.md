@@ -98,6 +98,19 @@ The [`docs` workflow](https://github.com/microsoft/RulesEngine/blob/main/.github
 
 A separate workflow, `docs-external-links`, checks every link to an external site once a week (and on demand), so a third-party outage cannot block a pull request. When it fails, fix the link, or exclude it in the workflow if the site only refuses automated requests.
 
+### Tests that keep the pages accurate
+
+`test/RulesEngine.UnitTest/DocumentationAccuracyTest.cs` runs with the normal unit tests (the `build` workflow) and fails when a page disagrees with the code:
+
+| Test | What it compares |
+| --- | --- |
+| `ReSettingsReference_*` | The tables in `docs/reference/resettings.md` against `ReSettings` (every public setting, its type and its default) and against the `NestedRuleExecutionMode` enum. |
+| `ApiOverview_MentionsEveryMethodOfIRulesEngine` | `docs/reference/api-overview.md` against the members of `IRulesEngine`. |
+| `JsonExamplesInTheDocumentation_*` | Every ` ```json ` block that holds a workflow or a rule, in `docs/`, `README.md` and the package README, against the engine's workflow validation. A block may leave parts out with `...`; otherwise it must be valid JSON. |
+| `DocumentedErrorMessages_*` | The message prefixes listed in `docs/reference/error-handling.md` against the messages the engine produces. |
+
+When one fails, either the code changed and the page did not, or the page is wrong: fix whichever is wrong. Do not edit the test to make it pass. New settings and new public methods need a row or an entry in the matching page in the same pull request.
+
 ## Publishing the site (maintainers)
 
 The `docs` workflow builds the site on every run and deploys it to GitHub Pages from `main`. The deploy step is off until a maintainer enables it once:
