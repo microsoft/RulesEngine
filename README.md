@@ -80,11 +80,11 @@ List<RuleResultTree> response = await rulesEngine.ExecuteAllRulesAsync(workflowN
 
 Here, *workflowName* is the name of the workflow, which is *Discount* in the above mentioned example. And *input* is the object which needs to be checked against the rules,  which itself may consist of a list of class instances.
 
-The *response* will contain a list of [*RuleResultTree*](https://github.com/microsoft/RulesEngine/wiki/Getting-Started#ruleresulttree) which gives information if a particular rule passed or failed. 
+The *response* will contain a list of [*RuleResultTree*](docs/reference/api-overview.md#results-ruleresulttree) which gives information if a particular rule passed or failed. 
 
-_Note: A detailed example showcasing how to use Rules Engine is explained in [Getting Started page](https://github.com/microsoft/RulesEngine/wiki/Getting-Started) of [Rules Engine Wiki](https://github.com/microsoft/RulesEngine/wiki)._
+_Note: A step-by-step example is in [Your first workflow](docs/getting-started/first-workflow.md); the rest of the documentation is at <https://microsoft.github.io/RulesEngine/>._
 
-_A demo app for the is available at [this location](https://github.com/microsoft/RulesEngine/tree/main/demo)._
+_A demo app is available at [this location](https://github.com/microsoft/RulesEngine/tree/main/demo)._
 
 ### Basic
 
@@ -130,7 +130,7 @@ The rules can be stored in any store and be fed to the system in a structure whi
 
 A wrapper needs to be created over the Rules Engine package, which will get the rules and input message(s) from any store that your system dictates and put it into the Engine. The wrapper then handles the output using appropriate means.
 
-_Note: To know in detail of the workings of Rules Engine, please visit [How it works section](https://github.com/microsoft/RulesEngine/wiki/Introduction#how-it-works) in [Rules Engine Wiki](https://github.com/microsoft/RulesEngine/wiki)._
+_Note: To learn how the engine works in detail, read the [architecture](docs/explanation/architecture.md) and the [evaluation pipeline](docs/explanation/evaluation-pipeline.md) pages._
 
 ## 3rd Party Tools
 
@@ -160,4 +160,4 @@ contact [opencode@microsoft.com](mailto:opencode@microsoft.com) with any additio
 
 ---
 
-_For more details please check out [Rules Engine Wiki](https://github.com/microsoft/RulesEngine/wiki)._
+_For more details please check out the [documentation](https://microsoft.github.io/RulesEngine/)._
