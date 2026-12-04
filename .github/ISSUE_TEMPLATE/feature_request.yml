@@ -1,0 +1,38 @@
+name: Feature request
+description: Suggest an improvement or a new capability
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the suggestion. Please search the [existing issues](https://github.com/microsoft/RulesEngine/issues) and [discussions](https://github.com/microsoft/RulesEngine/discussions) first. Changes to the public API, the workflow schema or default settings are discussed with the maintainers before they are implemented.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or motivation
+      description: What are you trying to do, and what makes it hard or impossible today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Describe what you would like to see. Include a rule JSON or C# sketch of the desired usage if you can.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Workarounds you tried, or other designs you considered.
+  - type: dropdown
+    id: contribute
+    attributes:
+      label: Would you like to implement this?
+      options:
+        - "Yes, I can send a pull request"
+        - "Yes, with some guidance"
+        - "No"
+    validations:
+      required: true

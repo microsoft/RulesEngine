@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Ask a question or share an idea
+    url: https://github.com/microsoft/RulesEngine/discussions
+    about: Use Discussions for usage questions and open-ended ideas.
+  - name: Report a security vulnerability
+    url: https://github.com/microsoft/RulesEngine/blob/main/SECURITY.md
+    about: Do not open a public issue. Follow the private reporting instructions in SECURITY.md.
+  - name: Read the documentation
+    url: https://microsoft.github.io/RulesEngine/
+    about: Guides, reference and API documentation.

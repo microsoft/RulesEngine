@@ -1,0 +1,75 @@
+name: Bug report
+description: Something does not work as documented
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a bug. Please search the [existing issues](https://github.com/microsoft/RulesEngine/issues) first.
+
+        For usage questions use [Discussions](https://github.com/microsoft/RulesEngine/discussions). To report a security vulnerability follow [SECURITY.md](https://github.com/microsoft/RulesEngine/blob/main/SECURITY.md) and **do not** open an issue.
+  - type: input
+    id: version
+    attributes:
+      label: RulesEngine version
+      description: The NuGet package version you are using.
+      placeholder: "6.0.1"
+    validations:
+      required: true
+  - type: input
+    id: runtime
+    attributes:
+      label: Target framework and runtime
+      description: For example `net8.0` on Windows, or `netstandard2.0` consumed by .NET Framework 4.8.
+    validations:
+      required: true
+  - type: textarea
+    id: workflow
+    attributes:
+      label: Workflow
+      description: The workflow JSON, or the `Workflow` / `Rule` objects you build in code. Keep it as small as possible.
+      render: json
+    validations:
+      required: true
+  - type: textarea
+    id: inputs
+    attributes:
+      label: Inputs and code
+      description: How you create the engine and call `ExecuteAllRulesAsync`, including the input objects (a small, self-contained sample).
+      render: csharp
+    validations:
+      required: true
+  - type: textarea
+    id: settings
+    attributes:
+      label: ReSettings
+      description: The `ReSettings` you pass to the engine, if any.
+      render: csharp
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+      description: What happens instead. Include the `ExceptionMessage` of the failing `RuleResultTree`, or the exception and stack trace.
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context
+      description: Anything else that helps, such as when it started to happen or related issues.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checklist
+      options:
+        - label: I searched the existing issues and discussions.
+          required: true
+        - label: I can reproduce the problem with the latest released version.
+          required: true
