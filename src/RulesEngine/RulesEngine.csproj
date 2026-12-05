@@ -6,7 +6,7 @@
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <!-- Every public member must have XML documentation; the API reference and IntelliSense are generated from it. -->
     <WarningsAsErrors>$(WarningsAsErrors);CS1591</WarningsAsErrors>
-    <Version>6.0.1</Version>
+    <Version>6.1.0</Version>
     <Copyright>Copyright (c) Microsoft Corporation.</Copyright>
     <PackageLicenseFile>LICENSE</PackageLicenseFile>
     <PackageProjectUrl>https://github.com/microsoft/RulesEngine</PackageProjectUrl>
