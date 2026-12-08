@@ -20,7 +20,9 @@ Maintainers have write access to the repository. They triage issues and discussi
 
 ## Releases
 
-Maintainers publish packages to NuGet by manually running the `publish-nuget` workflow from the `main` branch. The workflow runs in the protected `release` environment and uses signing and publishing secrets that only maintainers can access. User-visible changes are recorded in [CHANGELOG.md](CHANGELOG.md).
+Maintainers publish packages to NuGet by manually running the `publish-nuget` workflow from the `main` branch. Starting a workflow manually requires write access to the repository, and the workflow uses the signing and publishing secrets stored as repository secrets. It declares a `release` environment, but no protection rules (such as required reviewers) are configured on it today. User-visible changes are recorded in [CHANGELOG.md](CHANGELOG.md).
+
+For what is signed in a release and how to check it, see [Verify the package and its signatures](https://microsoft.github.io/RulesEngine/how-to/verify-the-package.html).
 
 Each run also creates a GitHub release `v<version>` (version from `RulesEngine.csproj`) that holds the package, the symbols package, a [CycloneDX](https://cyclonedx.org) software bill of materials (`*.cdx.json`) and a [Sigstore](https://www.sigstore.dev) signature bundle (`*.sigstore.json`) for the package and the SBOM. Running the workflow with **dry_run** checked builds, creates the SBOM and signs, then stops: it does not push to nuget.org or create a release. To verify a downloaded package with [cosign](https://docs.sigstore.dev/cosign/):
 

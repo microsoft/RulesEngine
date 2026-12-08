@@ -6,5 +6,7 @@
   href: performance.md
 - name: Troubleshooting
   href: troubleshooting.md
+- name: Verify the package
+  href: verify-the-package.md
 - name: Upgrade guide
   href: upgrade.md
