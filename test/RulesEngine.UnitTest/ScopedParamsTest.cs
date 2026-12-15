@@ -312,7 +312,7 @@ namespace RulesEngine.UnitTest
                             LocalParams = new List<ScopedParam> {
                                 new ScopedParam {
                                     Name = "localParam1",
-                                    Expression = "globalParam1.ToUpper()"
+                                    Expression = "globalParam1.ToUpperInvariant()"
                                 }
                             },
                             Expression = "globalParam1 == \"testString\" && localParam1 == \"TESTSTRING\""
@@ -328,7 +328,7 @@ namespace RulesEngine.UnitTest
                         },
                         new ScopedParam {
                             Name = "globalParam2",
-                            Expression = "globalParam1.ToUpper()"
+                            Expression = "globalParam1.ToUpperInvariant()"
                         }
                     },
                     Rules = new List<Rule> {
@@ -349,7 +349,7 @@ namespace RulesEngine.UnitTest
                                 },
                                 new ScopedParam {
                                     Name = "localParam2",
-                                    Expression = "localParam1.ToUpper()"
+                                    Expression = "localParam1.ToUpperInvariant()"
                                 }
                             },
                             RuleName = "WithLocalParam",
