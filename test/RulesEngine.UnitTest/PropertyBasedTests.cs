@@ -240,7 +240,7 @@ namespace RulesEngine.UnitTest
                 SingleRuleWorkflow("input1.Age < int.MinValue", "age=$(input1.Age)"),
                 new Person { Age = age, Name = "Ann" });
 
-            return !result.IsSuccess && result.ExceptionMessage == "age=" + age;
+            return !result.IsSuccess && result.ExceptionMessage == "age=" + age.ToString(System.Globalization.CultureInfo.InvariantCulture);
         }
 
         private static bool Throws(Action action)
