@@ -25,7 +25,7 @@ dotnet add package RulesEngine
 | I want to... | Go to |
 | --- | --- |
 | Learn the library by building something | [Your first workflow](getting-started/first-workflow.md), then [Nested rules and scoped parameters](getting-started/nested-rules-and-scoped-params.md) |
-| Solve a specific problem | [Load rules](how-to/load-rules.md) · [Custom types and actions](how-to/custom-types-and-actions.md) · [Performance](how-to/performance.md) · [Troubleshooting](how-to/troubleshooting.md) · [Upgrade](how-to/upgrade.md) |
+| Solve a specific problem | [Load rules](how-to/load-rules.md) · [Custom types and actions](how-to/custom-types-and-actions.md) · [Performance](how-to/performance.md) · [Troubleshooting](how-to/troubleshooting.md) · [Verify the package](how-to/verify-the-package.md) · [Upgrade](how-to/upgrade.md) |
 | Look up exact details | [Workflow JSON](reference/workflow-schema.md) · [ReSettings](reference/resettings.md) · [Expression language](reference/expression-language.md) · [Error handling](reference/error-handling.md) · [API overview](reference/api-overview.md) |
 | Understand how it works | [Architecture](explanation/architecture.md) · [Evaluation pipeline](explanation/evaluation-pipeline.md) · [Caching](explanation/caching-and-invalidation.md) · [Input typing](explanation/how-inputs-are-typed.md) · [Type security](explanation/type-security-model.md) · [Actions](explanation/actions.md) |
 | See why it was designed this way | [Architecture decision records](decisions/README.md) |
