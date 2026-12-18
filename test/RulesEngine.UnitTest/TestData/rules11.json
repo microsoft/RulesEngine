@@ -5,7 +5,7 @@
   "GlobalParams": [
     {
       "Name": "threshold",
-      "Expression": "double.Parse(\u00220.25\u0022)"
+      "Expression": "0.25"
     }
   ],
   "Rules": [
