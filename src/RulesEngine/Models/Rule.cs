@@ -45,7 +45,7 @@ namespace RulesEngine.Models
         /// <summary>
         /// Gets or sets how the expression is interpreted. <see cref="RuleExpressionType.LambdaExpression"/> is the only value.
         /// </summary>
-        [JsonConverter (typeof(JsonStringEnumConverter))]
+        [JsonConverter(typeof(JsonStringEnumConverter<RuleExpressionType>))]
         public RuleExpressionType RuleExpressionType { get; set; } = RuleExpressionType.LambdaExpression;
 
         /// <summary>
