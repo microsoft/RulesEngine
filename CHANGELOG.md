@@ -15,7 +15,7 @@ All notable changes to this project will be documented in this file.
 - `RemoveWorkflow` no longer evicts compiled rules of other workflows whose name starts with the removed name (for example removing `A` while `A-B` exists), and a workflow update that removes or breaks its `GlobalParams` no longer keeps running the previous version's compiled globals (#758).
 - Nested rule `Operator` values are parsed case-insensitively at compile time, matching the validator, so `and`, `andalso`, `or` and `orelse` evaluate their child rules (#759).
 - The `EvaluateRule` action no longer fails when the target workflow declares `GlobalParams`. Forwarded values with the same name as one of the target workflow's own global parameters are dropped, because the target recomputes them (#626, #760).
-- `Rule.RuleExpressionType` is annotated with the generic `JsonStringEnumConverter<RuleExpressionType>` instead of the non-generic `JsonStringEnumConverter`, so projects that serialize `Rule` through a source-generated `JsonSerializerContext` no longer get warning SYSLIB1034 ("not supported in native AOT"). The JSON is unchanged: the value is still written and read as a string such as `"LambdaExpression"`.
+- `Rule.RuleExpressionType` is annotated with the generic `JsonStringEnumConverter<RuleExpressionType>` instead of the non-generic `JsonStringEnumConverter`, so projects that serialize `Rule` through a source-generated `JsonSerializerContext` no longer get warning SYSLIB1034 ("not supported in native AOT"). The JSON is unchanged: the value is still written and read as a string such as `"LambdaExpression"` (#797).
 
 ## [6.0.1]
 
