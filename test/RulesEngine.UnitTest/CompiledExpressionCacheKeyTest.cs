@@ -115,6 +115,48 @@ namespace RulesEngine.UnitTest
         }
 
         [Fact]
+        public void ScopedParams_CustomTypeAdded_ShareDelegate()
+        {
+            var settings = new ReSettings { CustomTypes = CustomTypes };
+            var compile = CreateScopedParamsCompiler(settings);
+
+            var first = compile("CacheKeyExtA.Limit(input1)");
+            settings.CustomTypes = CustomTypes.Append(typeof(CacheKeyScopeA.CacheKeyLimits)).ToArray();
+            var second = compile("CacheKeyExtA.Limit(input1)");
+
+            Assert.Same(first, second);
+        }
+
+        [Fact]
+        public async Task OutputExpression_InputTypeNamedLikeCustomType_KeepsResult()
+        {
+            var workflow = new Workflow {
+                WorkflowName = "Output",
+                Rules = new List<Rule> {
+                    new Rule {
+                        RuleName = "Rule",
+                        Expression = "true",
+                        Actions = new RuleActions {
+                            OnSuccess = new ActionInfo {
+                                Name = "OutputExpression",
+                                Context = new Dictionary<string, object> { { "expression", "CacheKeyLimits.Max(30)" } }
+                            }
+                        }
+                    }
+                }
+            };
+            var engine = new RulesEngine(new[] { workflow }, new ReSettings { CustomTypes = new[] { typeof(CacheKeyScopeA.CacheKeyLimits) } });
+
+            var before = await engine.ExecuteAllRulesAsync("Output", 30);
+            // The engine registers the type of this input, which has the same name as the custom type.
+            await engine.ExecuteAllRulesAsync("Output", new CacheKeyScopeB.CacheKeyLimits());
+            var after = await engine.ExecuteAllRulesAsync("Output", 30);
+
+            Assert.Equal(1, before[0].ActionResult.Output);
+            Assert.Equal(1, after[0].ActionResult.Output);
+        }
+
+        [Fact]
         public void ScopedParams_CustomTypesSwapped_DoNotReuseDelegate()
         {
             var settings = new ReSettings { CustomTypes = new[] { typeof(CacheKeyScopeA.CacheKeyLimits) } };
@@ -233,7 +275,8 @@ namespace RulesEngine.UnitTest
 
     public static class CacheKeyScopeB
     {
-        public static class CacheKeyLimits
+        // Not static, so that it can be the type of an input.
+        public class CacheKeyLimits
         {
             public static int Max(int age) => 2;
         }

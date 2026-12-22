@@ -50,9 +50,10 @@ namespace RulesEngine.ExpressionBuilders
         }
 
         /// <summary>
-        /// Gets a number that identifies the current <see cref="ReSettings.CustomTypes"/> in cache keys. The same
-        /// expression text can mean something else once the types are swapped (AutoRegisterInputType does this on
-        /// workflow registration). The other settings are not part of the keys: the cache belongs to this instance.
+        /// Gets a number that identifies the current <see cref="ReSettings.CustomTypes"/> in cache keys. It goes up when a
+        /// type is removed or replaced, because the same expression text can then mean something else. It stays the same
+        /// when types are only added (AutoRegisterInputType does this on workflow registration), so that expressions keep
+        /// their delegate and their meaning. The other settings are not part of the keys: the cache belongs to this instance.
         /// </summary>
         private int GetCustomTypesVersion()
         {
@@ -63,8 +64,8 @@ namespace RulesEngine.ExpressionBuilders
                 return current.Item2;
             }
 
-            var isSameSet = (current.Item1 ?? Type.EmptyTypes).SequenceEqual(customTypes ?? Type.EmptyTypes);
-            var version = isSameSet ? current.Item2 : Interlocked.Increment(ref _lastCustomTypesVersion);
+            var hasAllPreviousTypes = new HashSet<Type>(customTypes ?? Type.EmptyTypes).IsSupersetOf(current.Item1 ?? Type.EmptyTypes);
+            var version = hasAllPreviousTypes ? current.Item2 : Interlocked.Increment(ref _lastCustomTypesVersion);
             _customTypesVersion = Tuple.Create(customTypes, version);
             return version;
         }
