@@ -138,7 +138,15 @@ namespace RulesEngine.ExpressionBuilders
         /// is <c>false</c> and the expression cannot be parsed, a constant default value is returned instead of an error.</returns>
         public Expression Parse(string expression, ParameterExpression[] parameters, Type returnType)
         {
+            return Parse(expression, parameters, returnType, out _);
+        }
+
+        // failedConfig is the config that the expression could not be parsed with, or null when it could be parsed. It ends up
+        // in the cache, so the reference is weak: a config that is no longer used takes much more memory than a delegate.
+        private Expression Parse(string expression, ParameterExpression[] parameters, Type returnType, out WeakReference<ParsingConfig> failedConfig)
+        {
             var config = GetParsingConfig();
+            failedConfig = null;
 
             // Instead of immediately returning default values, allow for expression parsing to handle dynamic evaluation.
             try
@@ -151,6 +159,7 @@ namespace RulesEngine.ExpressionBuilders
                 {
                     throw;
                 }
+                failedConfig = new WeakReference<ParsingConfig>(config);
                 return Expression.Constant(GetDefaultValueForType(returnType));
             }
             catch (Exception)
@@ -180,14 +189,21 @@ namespace RulesEngine.ExpressionBuilders
         {
             if (_compiledDelegateCache == null)
             {
-                return CompileInternal<T>(expression, ruleParams);
+                return CompileInternal<T>(expression, ruleParams).compiled;
             }
 
             var cacheKey = BuildCompileCacheKey(expression, ruleParams, typeof(T));
-            return _compiledDelegateCache.GetOrCreate(cacheKey, () => CompileInternal<T>(expression, ruleParams));
+            var (compiled, failedConfig) = _compiledDelegateCache.GetOrCreate(cacheKey, () => CompileInternal<T>(expression, ruleParams));
+            // The delegate of an expression that could not be parsed returns a default value. A type that was registered since
+            // then may be the one that was missing, so try again when the config is another one.
+            if (failedConfig != null && !(failedConfig.TryGetTarget(out var config) && ReferenceEquals(config, GetParsingConfig())))
+            {
+                (compiled, _) = _compiledDelegateCache.Set(cacheKey, CompileInternal<T>(expression, ruleParams));
+            }
+            return compiled;
         }
 
-        private Func<object[], T> CompileInternal<T>(string expression, RuleParameter[] ruleParams)
+        private (Func<object[], T> compiled, WeakReference<ParsingConfig> failedConfig) CompileInternal<T>(string expression, RuleParameter[] ruleParams)
         {
             var rtype = typeof(T);
             if (rtype == typeof(object))
@@ -196,14 +212,14 @@ namespace RulesEngine.ExpressionBuilders
             }
             var parameterExpressions = GetParameterExpression(ruleParams).ToArray();
 
-            var e = Parse(expression, parameterExpressions, rtype);
+            var e = Parse(expression, parameterExpressions, rtype, out var failedConfig);
             if (rtype == null)
             {
                 e = Expression.Convert(e, typeof(T));
             }
             var expressionBody = new List<Expression>() { e };
             var wrappedExpression = WrapExpression<T>(expressionBody, parameterExpressions, new ParameterExpression[] { });
-            return CompileExpression(wrappedExpression);
+            return (CompileExpression(wrappedExpression), failedConfig);
         }
 
         private Func<object[], T> CompileExpression<T>(Expression<Func<object[], T>> expression)

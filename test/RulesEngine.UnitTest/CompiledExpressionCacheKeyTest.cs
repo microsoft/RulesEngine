@@ -99,6 +99,147 @@ namespace RulesEngine.UnitTest
         }
 
         [Fact]
+        public async Task LocalParams_SameExpressionWithOtherName_KeepTheirName()
+        {
+            var workflow = new Workflow {
+                WorkflowName = "Names",
+                Rules = new List<Rule> {
+                    new Rule { RuleName = "First", Expression = "first == 31", LocalParams = new[] { new ScopedParam { Name = "first", Expression = "input1 + 1" } } },
+                    new Rule { RuleName = "Second", Expression = "second == 31", LocalParams = new[] { new ScopedParam { Name = "second", Expression = "input1 + 1" } } }
+                }
+            };
+            var engine = new RulesEngine(new[] { workflow });
+
+            var results = await engine.ExecuteAllRulesAsync("Names", 30);
+
+            AssertAllSucceed(results);
+            Assert.Equal(31, results[0].Inputs["first"]);
+            Assert.Equal(31, results[1].Inputs["second"]);
+        }
+
+        [Fact]
+        public async Task LocalParams_OnlyFirstOneDiffers_DoNotShareDelegate()
+        {
+            Rule CreateRuleWithTwoParams(string name, string first, int expected) => new Rule {
+                RuleName = name,
+                LocalParams = new[] {
+                    new ScopedParam { Name = "first", Expression = first },
+                    new ScopedParam { Name = "second", Expression = "first + 1" }
+                },
+                Expression = $"first == {expected} && second == {expected + 1}"
+            };
+            var workflow = new Workflow {
+                WorkflowName = "TwoParams",
+                Rules = new List<Rule> {
+                    CreateRuleWithTwoParams("First", "CacheKeyExtA.Limit(input1)", 10),
+                    CreateRuleWithTwoParams("Second", "CacheKeyExtB.Limit(input1)", 20)
+                }
+            };
+
+            var engine = new RulesEngine(new[] { workflow }, new ReSettings { CustomTypes = CustomTypes });
+
+            AssertAllSucceed(await engine.ExecuteAllRulesAsync("TwoParams", 30));
+        }
+
+        [Fact]
+        public async Task LocalParams_SameExpressionWithOtherType_DoNotShareDelegate()
+        {
+            Workflow CreateWorkflow(string name, string expectedValue) => new Workflow {
+                WorkflowName = name,
+                Rules = new List<Rule> { CreateRule(name, expectedValue, "CacheKeyLimits.Unit(input1)") }
+            };
+            var engine = new RulesEngine(
+                new[] { CreateWorkflow("Before", "1"), CreateWorkflow("After", "years") },
+                new ReSettings { CustomTypes = new[] { typeof(CacheKeyScopeA.CacheKeyLimits) } });
+
+            AssertAllSucceed(await engine.ExecuteAllRulesAsync("Before", 30));
+            // The engine registers the type of this input. It has the same name as the custom type, and expressions that are
+            // parsed from now on use it. Its method returns a string instead of a number.
+            await engine.ExecuteAllRulesAsync("Before", new CacheKeyScopeB.CacheKeyLimits());
+            AssertAllSucceed(await engine.ExecuteAllRulesAsync("After", 30));
+        }
+
+        [Fact]
+        public async Task OutputExpression_SameTextAsRuleExpression_ReturnsResult()
+        {
+            var workflow = new Workflow {
+                WorkflowName = "SameText",
+                Rules = new List<Rule> { CreateRuleWithOutput("Rule", "input1 > 20", "input1 > 20") }
+            };
+            var engine = new RulesEngine(new[] { workflow });
+
+            var results = await engine.ExecuteAllRulesAsync("SameText", 30);
+
+            Assert.Null(results[0].ActionResult.Exception);
+            Assert.Equal(true, results[0].ActionResult.Output);
+        }
+
+        [Fact]
+        public void Compile_InputNamesAndTypesReadTheSame_DoNotShareDelegate()
+        {
+            var parser = new RuleExpressionParser();
+
+            // `my` + `Big_CacheKeyItem` and `my_Big` + `CacheKeyItem`
+            var first = parser.Evaluate<int>("input1 + 1", new[] { RuleParameter.Create("input1", 1), RuleParameter.Create("my", new Big_CacheKeyItem()) });
+            var second = parser.Evaluate<int>("input1 + 1", new[] { RuleParameter.Create("input1", 2), RuleParameter.Create("my_Big", new CacheKeyItem()) });
+
+            Assert.Equal(2, first);
+            Assert.Equal(3, second);
+        }
+
+        [Fact]
+        public async Task ExpressionsThatCannotBeParsed_TypeRegisteredLater_ReturnResult()
+        {
+            Workflow CreateWorkflow(string name) => new Workflow {
+                WorkflowName = name,
+                GlobalParams = new[] { new ScopedParam { Name = "global", Expression = "CacheKeyLate.Text(input1)" } },
+                Rules = new List<Rule> {
+                    new Rule {
+                        RuleName = "LocalParam",
+                        Expression = "true",
+                        LocalParams = new[] { new ScopedParam { Name = "local", Expression = "CacheKeyLate.Text(input1)" } }
+                    },
+                    new Rule { RuleName = "Expression", Expression = "CacheKeyLate.IsAdult(input1)" },
+                    CreateRuleWithOutput("OutputExpression", "true", "CacheKeyLate.Text(input1)")
+                }
+            };
+            var engine = new RulesEngine(
+                new[] { CreateWorkflow("Before"), CreateWorkflow("After") },
+                new ReSettings { EnableExceptionAsErrorMessageForRuleExpressionParsing = false });
+
+            var before = await engine.ExecuteAllRulesAsync("Before", 30);
+            // The engine registers the type of this input, which is the one that the expressions refer to.
+            await engine.ExecuteAllRulesAsync("Before", new CacheKeyLate());
+            var after = await engine.ExecuteAllRulesAsync("After", 30);
+
+            Assert.Null(before[0].Inputs["global"]);
+            Assert.Null(before[0].Inputs["local"]);
+            Assert.False(before[1].IsSuccess);
+            Assert.Null(before[2].ActionResult.Output);
+
+            Assert.Equal("30 years", after[0].Inputs["global"]);
+            Assert.Equal("30 years", after[0].Inputs["local"]);
+            Assert.True(after[1].IsSuccess);
+            Assert.Equal("30 years", after[2].ActionResult.Output);
+        }
+
+        [Fact]
+        public void ExpressionsThatCannotBeParsed_ShareDelegate()
+        {
+            var settings = new ReSettings { EnableExceptionAsErrorMessageForRuleExpressionParsing = false };
+            var parser = new RuleExpressionParser(settings);
+            var compileScopedParam = CreateScopedParamsCompiler(settings);
+            Func<object[], object> Compile() => parser.Compile<object>("CacheKeyUnknown.Text(input1)", new[] { RuleParameter.Create("input1", 30) });
+
+            Assert.Same(compileScopedParam("CacheKeyUnknown.Text(input1)"), compileScopedParam("CacheKeyUnknown.Text(input1)"));
+            Assert.Same(Compile(), Compile());
+
+            // The expression is tried again with the new types, but only once.
+            settings.CustomTypes = CustomTypes;
+            Assert.Same(Compile(), Compile());
+        }
+
+        [Fact]
         public void ScopedParams_IdenticalDefinitions_ShareDelegate()
         {
             var settings = new ReSettings { CustomTypes = CustomTypes };
@@ -106,7 +247,7 @@ namespace RulesEngine.UnitTest
 
             var first = compile("CacheKeyExtA.Limit(input1)");
             var second = compile("CacheKeyExtA.Limit(input1)");
-            // An equal set of types in a new array changes nothing about how the expression is parsed.
+            // The same types in the same order change nothing about how the expression is parsed, even in a new array.
             settings.CustomTypes = CustomTypes.ToArray();
             var third = compile("CacheKeyExtA.Limit(input1)");
 
@@ -114,10 +255,12 @@ namespace RulesEngine.UnitTest
             Assert.Same(first, third);
         }
 
-        [Fact]
-        public void ScopedParams_CustomTypeAdded_ShareDelegate()
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void ScopedParams_CustomTypeAdded_ShareDelegate(bool reportParsingErrors)
         {
-            var settings = new ReSettings { CustomTypes = CustomTypes };
+            var settings = new ReSettings { CustomTypes = CustomTypes, EnableExceptionAsErrorMessageForRuleExpressionParsing = reportParsingErrors };
             var compile = CreateScopedParamsCompiler(settings);
 
             var first = compile("CacheKeyExtA.Limit(input1)");
@@ -127,25 +270,19 @@ namespace RulesEngine.UnitTest
             Assert.Same(first, second);
         }
 
-        [Fact]
-        public async Task OutputExpression_InputTypeNamedLikeCustomType_KeepsResult()
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public async Task OutputExpression_InputTypeNamedLikeCustomType_KeepsResult(bool reportParsingErrors)
         {
             var workflow = new Workflow {
                 WorkflowName = "Output",
-                Rules = new List<Rule> {
-                    new Rule {
-                        RuleName = "Rule",
-                        Expression = "true",
-                        Actions = new RuleActions {
-                            OnSuccess = new ActionInfo {
-                                Name = "OutputExpression",
-                                Context = new Dictionary<string, object> { { "expression", "CacheKeyLimits.Max(30)" } }
-                            }
-                        }
-                    }
-                }
+                Rules = new List<Rule> { CreateRuleWithOutput("Rule", "true", "CacheKeyLimits.Max(30)") }
             };
-            var engine = new RulesEngine(new[] { workflow }, new ReSettings { CustomTypes = new[] { typeof(CacheKeyScopeA.CacheKeyLimits) } });
+            var engine = new RulesEngine(new[] { workflow }, new ReSettings {
+                CustomTypes = new[] { typeof(CacheKeyScopeA.CacheKeyLimits) },
+                EnableExceptionAsErrorMessageForRuleExpressionParsing = reportParsingErrors
+            });
 
             var before = await engine.ExecuteAllRulesAsync("Output", 30);
             // The engine registers the type of this input, which has the same name as the custom type.
@@ -199,6 +336,8 @@ namespace RulesEngine.UnitTest
             settings.CustomTypes = new[] { typeof(CacheKeyScopeB.CacheKeyLimits) };
 
             Assert.Equal(2, parser.Evaluate<int>("CacheKeyLimits.Max(input1)", ruleParams));
+            // From then on, the new delegate is shared again.
+            Assert.Same(parser.Compile<int>("CacheKeyLimits.Max(input1)", ruleParams), parser.Compile<int>("CacheKeyLimits.Max(input1)", ruleParams));
         }
 
         // Without scoped params, the rule reads the workflow's global param `value`.
@@ -210,6 +349,20 @@ namespace RulesEngine.UnitTest
                     ? null
                     : new[] { new ScopedParam { Name = "value", Expression = valueExpression } },
                 Expression = $"Convert.ToString(value) == \"{expectedValue}\""
+            };
+        }
+
+        private static Rule CreateRuleWithOutput(string name, string expression, string outputExpression)
+        {
+            return new Rule {
+                RuleName = name,
+                Expression = expression,
+                Actions = new RuleActions {
+                    OnSuccess = new ActionInfo {
+                        Name = "OutputExpression",
+                        Context = new Dictionary<string, object> { { "expression", outputExpression } }
+                    }
+                }
             };
         }
 
@@ -270,6 +423,8 @@ namespace RulesEngine.UnitTest
         public static class CacheKeyLimits
         {
             public static int Max(int age) => 1;
+
+            public static int Unit(int age) => 1;
         }
     }
 
@@ -279,6 +434,26 @@ namespace RulesEngine.UnitTest
         public class CacheKeyLimits
         {
             public static int Max(int age) => 2;
+
+            public static string Unit(int age) => "years";
         }
     }
+
+    // Not static, so that it can be the type of an input.
+    public class CacheKeyLate
+    {
+        // The return type is the same as that of an expression that cannot be parsed.
+        public static object Text(int age) => $"{age} years";
+
+        public static bool IsAdult(int age) => age >= 18;
+    }
+}
+
+// These two have no namespace, so that their full names only differ in the prefix.
+public class CacheKeyItem
+{
+}
+
+public class Big_CacheKeyItem
+{
 }

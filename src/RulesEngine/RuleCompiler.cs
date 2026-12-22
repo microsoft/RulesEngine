@@ -126,7 +126,9 @@ namespace RulesEngine
                         var ruleExpParam = new RuleExpressionParameter() {
                             ParameterExpression = Expression.Parameter(lpExpression.Type, lp.Name),
                             ValueExpression = lpExpression,
-                            SourceExpression = lp.Expression
+                            // An expression that cannot be parsed can also give null (see RuleExpressionParser.Parse). Its own text
+                            // would then share the delegate with the same expression after the missing type is registered.
+                            SourceExpression = lpExpression is ConstantExpression { Value: null } ? "null" : lp.Expression
                         };
                         parameters.Add(ruleExpParam.ParameterExpression);
                         ruleExpParams.Add(ruleExpParam);
