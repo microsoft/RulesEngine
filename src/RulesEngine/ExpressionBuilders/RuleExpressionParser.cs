@@ -26,7 +26,7 @@ namespace RulesEngine.ExpressionBuilders
     {
         private readonly ReSettings _reSettings;
         private readonly IDictionary<string, MethodInfo> _methodInfo;
-        private readonly MemCache _compiledDelegateCache;
+        private readonly MemCache<CompiledExpressionKey> _compiledDelegateCache;
         // The CustomTypes last seen and their version. Kept in one object so that both are replaced together.
         private Tuple<Type[], int> _customTypesVersion;
         private int _lastCustomTypesVersion;
@@ -44,7 +44,7 @@ namespace RulesEngine.ExpressionBuilders
             var cacheConfig = _reSettings.CacheConfig ?? new MemCacheConfig();
             if (cacheConfig.SizeLimit > 0)
             {
-                _compiledDelegateCache = new MemCache(cacheConfig);
+                _compiledDelegateCache = new MemCache<CompiledExpressionKey>(cacheConfig);
                 _customTypesVersion = Tuple.Create(_reSettings.CustomTypes, _lastCustomTypesVersion);
             }
         }
@@ -68,34 +68,6 @@ namespace RulesEngine.ExpressionBuilders
             var version = hasAllPreviousTypes ? current.Item2 : Interlocked.Increment(ref _lastCustomTypesVersion);
             _customTypesVersion = Tuple.Create(customTypes, version);
             return version;
-        }
-
-        private string BuildCompileCacheKey(string expression, RuleParameter[] ruleParams, Type returnType)
-        {
-            var returnTypeKey = returnType?.AssemblyQualifiedName ?? "<null>";
-            return $"T[{GetCustomTypesVersion()}]|R[{returnTypeKey}]|P[{DescribeParams(ruleParams)}]|E[{expression}]";
-        }
-
-        private string BuildScopedParamsCacheKey(RuleParameter[] ruleParams, RuleExpressionParameter[] ruleExpParams)
-        {
-            // Describe the values by their source text. Expression.ToString() is ambiguous: it leaves out the declaring
-            // type of a static method, the type of a constant and the escaping of quotes, among others.
-            var scopedKey = string.Join("|", ruleExpParams.Select(c =>
-                $"{DescribeParam(c.ParameterExpression.Name, c.ParameterExpression.Type)}={c.SourceExpression.Length}:{c.SourceExpression}"));
-            return $"SCOPED|T[{GetCustomTypesVersion()}]|P[{DescribeParams(ruleParams)}]|X[{scopedKey}]";
-        }
-
-        private static string DescribeParams(RuleParameter[] ruleParams)
-        {
-            return ruleParams == null
-                ? string.Empty
-                : string.Join("|", ruleParams.Select(c => c == null ? "<null>" : DescribeParam(c.Name, c.Type)));
-        }
-
-        // Free text in a key is prefixed with its length, so that it cannot be mistaken for the separators around it.
-        private static string DescribeParam(string name, Type type)
-        {
-            return $"{name?.Length}:{name}_{type?.AssemblyQualifiedName ?? "<null>"}";
         }
 
         private void PopulateMethodInfo()
@@ -192,7 +164,7 @@ namespace RulesEngine.ExpressionBuilders
                 return CompileInternal<T>(expression, ruleParams).compiled;
             }
 
-            var cacheKey = BuildCompileCacheKey(expression, ruleParams, typeof(T));
+            var cacheKey = CompiledExpressionKey.ForExpression(GetCustomTypesVersion(), expression, ruleParams, typeof(T));
             var (compiled, failedConfig) = _compiledDelegateCache.GetOrCreate(cacheKey, () => CompileInternal<T>(expression, ruleParams));
             // The delegate of an expression that could not be parsed returns a default value. A type that was registered since
             // then may be the one that was missing, so try again when the config is another one.
@@ -253,7 +225,7 @@ namespace RulesEngine.ExpressionBuilders
                 return CompileExpression(CreateDictionaryExpression(ruleParams, ruleExpParams));
             }
 
-            var cacheKey = BuildScopedParamsCacheKey(ruleParams, ruleExpParams);
+            var cacheKey = CompiledExpressionKey.ForScopedParams(GetCustomTypesVersion(), ruleParams, ruleExpParams);
             return _compiledDelegateCache.GetOrCreate(
                 cacheKey,
                 () => CompileExpression(CreateDictionaryExpression(ruleParams, ruleExpParams)));
