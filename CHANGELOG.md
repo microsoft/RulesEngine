@@ -9,6 +9,7 @@ All notable changes to this project will be documented in this file.
 
 ### Fixes
 - `AutoRegisterInputType` no longer replaces `ReSettings.CustomTypes` with a new array on every workflow registration when no new types were discovered. The unconditional reassignment broke the `ReferenceEquals` cache in `RuleExpressionParser`, forcing a fresh `CustomTypeProvider` (and assembly scan) each time workflows were added (#749).
+- Input types are no longer lost when the first calls of several workflows run at the same time with `AutoRegisterInputType`. The calls overwrote each other's update of `ReSettings.CustomTypes`, so rules that call a method of a lost type failed with "Method ... is not accessible", and kept failing until the workflow was updated.
 - Workflows that use `WorkflowsToInject` no longer mutate the cached `Workflow.Rules` in place when they are resolved, which duplicated injected rules and threw "An item with the same key has already been added" on later executions. Circular `WorkflowsToInject` references now throw `InvalidOperationException` instead of overflowing the stack (#755).
 - Compiled-rule cache keys now use the full type name of each input, so inputs such as `List<int>` and `List<string>`, or same-named types in different scopes, no longer share (and break) a cached compiled rule (#756).
 - `ErrorMessage` placeholders are formatted for failed nested child rules as well as top-level rules, and objects with circular references no longer break message formatting (#757).

@@ -32,6 +32,7 @@ namespace RulesEngine
     {
         #region Variables
         private readonly ReSettings _reSettings;
+        private readonly object _inputTypesLock = new object();
         private readonly RulesCache _rulesCache;
         private readonly RuleExpressionParser _ruleExpressionParser;
         private readonly RuleCompiler _ruleCompiler;
@@ -409,22 +410,7 @@ namespace RulesEngine
                 var dictFunc = new Dictionary<string, RuleFunc<RuleResultTree>>();
                 if (_reSettings.AutoRegisterInputType)
                 {
-                    var collector = new HashSet<Type>(_reSettings.CustomTypes.Safe());
-                    var originalCount = collector.Count;
-
-                    foreach (var rp in ruleParams)
-                    {
-                        CollectAllElementTypes(rp.Type, collector);
-                    }
-
-                    // Only swap the array when new types were actually discovered. Reassigning it
-                    // unconditionally replaces the reference on every registration, which breaks the
-                    // ReferenceEquals-based cache in RuleExpressionParser and forces a fresh assembly
-                    // scan each time workflows are added. See #749.
-                    if (collector.Count != originalCount)
-                    {
-                        _reSettings.CustomTypes = collector.ToArray();
-                    }
+                    RegisterInputTypes(ruleParams);
                 }
 
                 // Compile global params ONCE per workflow registration. The resulting delegate is
@@ -516,6 +502,35 @@ namespace RulesEngine
         private RuleFunc<RuleResultTree> CompileRule(Rule rule, RuleExpressionType ruleExpressionType, RuleParameter[] ruleParams, Lazy<RuleExpressionParameter[]> scopedParams)
         {
             return _ruleCompiler.CompileRule(rule, ruleExpressionType, ruleParams, scopedParams);
+        }
+
+        /// <summary>
+        /// Adds the types of the inputs to <see cref="ReSettings.CustomTypes"/>, so that expressions can call their methods.
+        /// </summary>
+        /// <param name="ruleParams">The inputs.</param>
+        private void RegisterInputTypes(RuleParameter[] ruleParams)
+        {
+            // Without the lock, calls that register different types at the same time overwrite each other's array.
+            // The workflow whose types were lost then fails to compile, and that result is cached.
+            lock (_inputTypesLock)
+            {
+                var collector = new HashSet<Type>(_reSettings.CustomTypes.Safe());
+                var originalCount = collector.Count;
+
+                foreach (var rp in ruleParams)
+                {
+                    CollectAllElementTypes(rp.Type, collector);
+                }
+
+                // Only swap the array when new types were actually discovered. Reassigning it
+                // unconditionally replaces the reference on every registration, which breaks the
+                // ReferenceEquals-based cache in RuleExpressionParser and forces a fresh assembly
+                // scan each time workflows are added. See #749.
+                if (collector.Count != originalCount)
+                {
+                    _reSettings.CustomTypes = collector.ToArray();
+                }
+            }
         }
 
         private static void CollectAllElementTypes(Type t, ISet<Type> collector)
