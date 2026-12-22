@@ -80,31 +80,33 @@ namespace RulesEngine
         public void AddOrUpdateWorkflows(string workflowName, Workflow rules)
         {
             long ticks = DateTime.UtcNow.Ticks;
-            _workflow.AddOrUpdate(workflowName, (rules, ticks), (k, v) => (rules, ticks));
+            // Always later than the version it replaces, even within one clock tick or when the clock is set back.
+            _workflow.AddOrUpdate(workflowName, (rules, ticks), (k, v) => (rules, Math.Max(ticks, v.Item2 + 1)));
         }
 
         /// <summary>Adds the or update compiled rule.</summary>
         /// <param name="compiledRuleKey">The compiled rule key.</param>
         /// <param name="workflowName">The workflow the rules were compiled from.</param>
+        /// <param name="workflowTimestamp">The timestamp of the workflow version the rules were compiled from, as returned by
+        /// <see cref="GetWorkflow(string, out long)"/>. The time of compilation would hide an update made while compiling.</param>
         /// <param name="compiledRule">The compiled rule.</param>
-        public void AddOrUpdateCompiledRule(string compiledRuleKey, string workflowName, IDictionary<string, RuleFunc<RuleResultTree>> compiledRule)
+        public void AddOrUpdateCompiledRule(string compiledRuleKey, string workflowName, long workflowTimestamp, IDictionary<string, RuleFunc<RuleResultTree>> compiledRule)
         {
-            long ticks = DateTime.UtcNow.Ticks;
-            _compileRules.Set(compiledRuleKey, (compiledRule, ticks, workflowName));
+            _compileRules.Set(compiledRuleKey, (compiledRule, workflowTimestamp, workflowName));
         }
 
         /// <summary>Checks if the compiled rules are up-to-date.</summary>
         /// <param name="compiledRuleKey">The compiled rule key.</param>
         /// <param name="workflowName">The workflow name.</param>
          /// <returns>
-        ///   <c>true</c> if [compiled rules] is newer than the [workflow rules]; otherwise, <c>false</c>.</returns>
+        ///   <c>true</c> if the rules were compiled from the current version of the workflow; otherwise, <c>false</c>.</returns>
         public bool AreCompiledRulesUpToDate(string compiledRuleKey, string workflowName)
         {
             if (_compileRules.TryGetValue(compiledRuleKey, out (IDictionary<string, RuleFunc<RuleResultTree>> rules, long tick, string workflowName) compiledRulesObj))
             {
                 if (_workflow.TryGetValue(workflowName, out (Workflow rules, long tick) WorkflowsObj))
                 {
-                    return compiledRulesObj.tick >= WorkflowsObj.tick;
+                    return compiledRulesObj.tick == WorkflowsObj.tick;
                 }
             }
 
@@ -125,13 +127,24 @@ namespace RulesEngine
         /// <exception cref="Exception">Could not find injected Workflow: {wfname}</exception>
         public Workflow GetWorkflow(string workflowName)
         {
-            return GetWorkflow(workflowName, null);
+            return GetWorkflow(workflowName, null, out _);
         }
 
-        private Workflow GetWorkflow(string workflowName, HashSet<string> visited)
+        /// <summary>Gets the workflow together with the timestamp of its current version.</summary>
+        /// <param name="workflowName">Name of the workflow.</param>
+        /// <param name="timestamp">The timestamp to store with the rules compiled from it.</param>
+        /// <returns>The workflow, or <c>null</c> if it does not exist.</returns>
+        public Workflow GetWorkflow(string workflowName, out long timestamp)
         {
+            return GetWorkflow(workflowName, null, out timestamp);
+        }
+
+        private Workflow GetWorkflow(string workflowName, HashSet<string> visited, out long timestamp)
+        {
+            timestamp = 0;
             if (_workflow.TryGetValue(workflowName, out (Workflow rules, long tick) WorkflowsObj))
             {
+                timestamp = WorkflowsObj.tick;
                 var workflow = WorkflowsObj.rules;
                 if (workflow.WorkflowsToInject?.Any() == true)
                 {
@@ -149,7 +162,7 @@ namespace RulesEngine
                             throw new InvalidOperationException($"Circular WorkflowsToInject reference detected involving workflow: {wfname}");
                         }
 
-                        var injectedWorkflow = GetWorkflow(wfname, visited);
+                        var injectedWorkflow = GetWorkflow(wfname, visited, out _);
                         if (injectedWorkflow == null)
                         {
                             throw new Exception($"Could not find injected Workflow: {wfname}");

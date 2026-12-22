@@ -5,6 +5,7 @@ using RulesEngine.HelperFunctions;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
+using System.Threading;
 
 namespace RulesEngine.Models
 {
@@ -14,6 +15,9 @@ namespace RulesEngine.Models
     [ExcludeFromCodeCoverage]
     public class RuleResultTree
     {
+        private Dictionary<string, object> _inputs;
+        private RuleParameter[] _ruleParameters;
+
         /// <summary>
         /// Gets or sets the rule.
         /// </summary>
@@ -41,7 +45,60 @@ namespace RulesEngine.Models
         /// <summary>
         /// Gets or sets the input object
         /// </summary>
-        public Dictionary<string, object> Inputs { get; set; }
+        public Dictionary<string, object> Inputs
+        {
+            get
+            {
+                if (_inputs == null && _ruleParameters != null)
+                {
+                    Interlocked.CompareExchange(ref _inputs, Helpers.ToInputDictionary(_ruleParameters), null);
+                }
+                return _inputs;
+            }
+            set
+            {
+                _ruleParameters = null;
+                _inputs = value;
+            }
+        }
+
+        /// <summary>
+        /// Sets the parameters that <see cref="Inputs"/> is built from when it is first read. Most results are only asked
+        /// for their outcome, and a dictionary per rule is the largest cost of evaluating a compiled rule.
+        /// </summary>
+        /// <param name="ruleParameters">The parameters. Their names must be unique.</param>
+        internal void SetInputs(RuleParameter[] ruleParameters)
+        {
+            _inputs = null;
+            _ruleParameters = ruleParameters;
+        }
+
+        /// <summary>
+        /// Gets the value of one input without building <see cref="Inputs"/>.
+        /// </summary>
+        /// <param name="name">The name of the input.</param>
+        /// <param name="value">The value, or <c>null</c> when there is no such input.</param>
+        /// <returns><c>true</c> if the input exists; otherwise, <c>false</c>.</returns>
+        internal bool TryGetInput(string name, out object value)
+        {
+            if (_inputs == null && _ruleParameters != null)
+            {
+                foreach (var ruleParameter in _ruleParameters)
+                {
+                    if (string.Equals(ruleParameter.Name, name))
+                    {
+                        value = ruleParameter.Value;
+                        return true;
+                    }
+                }
+            }
+            else if (_inputs != null)
+            {
+                return _inputs.TryGetValue(name, out value);
+            }
+            value = null;
+            return false;
+        }
 
         /// <summary>
         /// Gets or sets the outcome of the rule's action, when one ran.

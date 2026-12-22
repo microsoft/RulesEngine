@@ -11,16 +11,15 @@ using RulesEngine.Interfaces;
 using RulesEngine.Models;
 using RulesEngine.Validators;
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 
 namespace RulesEngine
 {
     using System.Text.Json;
-    using System.Text.Json.Nodes;
 
     /// <summary>
     /// Evaluates workflows of rules against inputs. Register workflows with the constructor or <c>AddWorkflow</c>,
@@ -36,7 +35,10 @@ namespace RulesEngine
         private readonly RuleExpressionParser _ruleExpressionParser;
         private readonly RuleCompiler _ruleCompiler;
         private readonly ActionFactory _actionFactory;
-        private const string ParamParseRegex = "(\\$\\(.*?\\))";
+
+        // Compilations in progress, by compiled-rules key and workflow version. Entries only live while compiling.
+        private readonly ConcurrentDictionary<(string compiledRulesKey, long workflowTimestamp), Lazy<bool>> _runningCompilations
+            = new ConcurrentDictionary<(string compiledRulesKey, long workflowTimestamp), Lazy<bool>>();
 
         // Below this rule count, Parallel.For's scheduling cost exceeds the speedup from
         // distributing CompileRule across threads. See ReSettings.EnableParallelRuleCompilation.
@@ -140,14 +142,20 @@ namespace RulesEngine
         /// <returns>List of rule results</returns>
         public async ValueTask<List<RuleResultTree>> ExecuteAllRulesAsync(string workflowName, RuleParameter[] ruleParams, CancellationToken cancellationToken)
         {
-            var sortedRuleParams = ruleParams.ToList();
-            sortedRuleParams.Sort((RuleParameter a, RuleParameter b) => string.Compare(a.Name, b.Name));
-            var ruleResultList = ValidateWorkflowAndExecuteRule(workflowName, sortedRuleParams.ToArray(), cancellationToken);
+            var ruleResultList = ValidateWorkflowAndExecuteRule(workflowName, SortByName(ruleParams), cancellationToken);
             if (_reSettings.AutoExecuteActions)
             {
                 await ExecuteActionAsync(ruleResultList, cancellationToken);
             }
             return ruleResultList;
+        }
+
+        // Compiled rules are cached by input names and types, so the order of the inputs must not matter.
+        private static RuleParameter[] SortByName(RuleParameter[] ruleParameters)
+        {
+            var sorted = ruleParameters.ToArray();
+            Array.Sort(sorted, (a, b) => string.Compare(a.Name, b.Name));
+            return sorted;
         }
 
         private async ValueTask ExecuteActionAsync(IEnumerable<RuleResultTree> ruleResultList, CancellationToken cancellationToken = default)
@@ -158,6 +166,11 @@ namespace RulesEngine
                 if(ruleResult.ChildResults !=  null)
                 {
                     await ExecuteActionAsync(ruleResult.ChildResults, cancellationToken);
+                }
+                if (GetActionInfo(ruleResult) == null)
+                {
+                    ruleResult.ActionResult = new ActionResult();
+                    continue;
                 }
                 var actionResult = await ExecuteActionForRuleResult(ruleResult, false);
                 ruleResult.ActionResult = new ActionResult {
@@ -172,18 +185,16 @@ namespace RulesEngine
         public async ValueTask<ActionRuleResult> ExecuteActionWorkflowAsync(string workflowName, string ruleName, RuleParameter[] ruleParameters)
         {
             // Sort to match the cache-key convention used by ExecuteAllRulesAsync.
-            var sortedRuleParams = ruleParameters.ToList();
-            sortedRuleParams.Sort((a, b) => string.Compare(a.Name, b.Name));
-            var sortedArr = sortedRuleParams.ToArray();
+            var sortedArr = SortByName(ruleParameters);
+            var compiledRulesCacheKey = GetCompiledRulesKey(workflowName, sortedArr);
 
             // Compile the whole workflow once and reuse — was previously recompiled every call,
             // which was the hot path the reporter of #471 saw.
-            if (!RegisterRule(workflowName, sortedArr))
+            if (!RegisterRule(workflowName, compiledRulesCacheKey, sortedArr))
             {
                 throw new ArgumentException($"Rule config file is not present for the {workflowName} workflow");
             }
 
-            var compiledRulesCacheKey = GetCompiledRulesKey(workflowName, sortedArr);
             var compiledRules = _rulesCache.GetCompiledRules(compiledRulesCacheKey);
             if (compiledRules == null || !compiledRules.TryGetValue(ruleName, out var compiledRule))
             {
@@ -251,10 +262,15 @@ namespace RulesEngine
             throw actionResult.Exception;
         }
 
-        private async ValueTask<ActionRuleResult> ExecuteActionForRuleResult(RuleResultTree resultTree, bool includeRuleResults = false)
+        private static ActionInfo GetActionInfo(RuleResultTree resultTree)
         {
             var ruleActions = resultTree?.Rule?.Actions;
-            var actionInfo = resultTree?.IsSuccess == true ? ruleActions?.OnSuccess : ruleActions?.OnFailure;
+            return resultTree?.IsSuccess == true ? ruleActions?.OnSuccess : ruleActions?.OnFailure;
+        }
+
+        private async ValueTask<ActionRuleResult> ExecuteActionForRuleResult(RuleResultTree resultTree, bool includeRuleResults = false)
+        {
+            var actionInfo = GetActionInfo(resultTree);
 
             if (actionInfo != null)
             {
@@ -375,9 +391,10 @@ namespace RulesEngine
         {
             List<RuleResultTree> result;
 
-            if (RegisterRule(workflowName, ruleParams))
+            var compiledRulesCacheKey = GetCompiledRulesKey(workflowName, ruleParams);
+            if (RegisterRule(workflowName, compiledRulesCacheKey, ruleParams))
             {
-                result = ExecuteAllRuleByWorkflow(workflowName, ruleParams, cancellationToken);
+                result = ExecuteAllRuleByWorkflow(workflowName, compiledRulesCacheKey, ruleParams, cancellationToken);
             }
             else
             {
@@ -388,128 +405,147 @@ namespace RulesEngine
         }
 
         /// <summary>
-        /// This will compile the rules and store them to dictionary
+        /// Makes sure the compiled rules of the workflow's current version are cached.
         /// </summary>
         /// <param name="workflowName">workflow name</param>
+        /// <param name="compileRulesKey">The key from <see cref="GetCompiledRulesKey"/>.</param>
         /// <param name="ruleParams">The rule parameters.</param>
-        /// <returns>
-        /// bool result
-        /// </returns>
-        private bool RegisterRule(string workflowName, params RuleParameter[] ruleParams)
+        /// <returns><c>false</c> if the workflow does not exist; otherwise, <c>true</c>.</returns>
+        private bool RegisterRule(string workflowName, string compileRulesKey, RuleParameter[] ruleParams)
         {
-            var compileRulesKey = GetCompiledRulesKey(workflowName, ruleParams);
             if (_rulesCache.AreCompiledRulesUpToDate(compileRulesKey, workflowName))
             {
                 return true;
             }
 
-            var workflow = _rulesCache.GetWorkflow(workflowName);
-            if (workflow != null)
-            {
-                var dictFunc = new Dictionary<string, RuleFunc<RuleResultTree>>();
-                if (_reSettings.AutoRegisterInputType)
-                {
-                    var collector = new HashSet<Type>(_reSettings.CustomTypes.Safe());
-                    var originalCount = collector.Count;
-
-                    foreach (var rp in ruleParams)
-                    {
-                        CollectAllElementTypes(rp.Type, collector);
-                    }
-
-                    // Only swap the array when new types were actually discovered. Reassigning it
-                    // unconditionally replaces the reference on every registration, which breaks the
-                    // ReferenceEquals-based cache in RuleExpressionParser and forces a fresh assembly
-                    // scan each time workflows are added. See #749.
-                    if (collector.Count != originalCount)
-                    {
-                        _reSettings.CustomTypes = collector.ToArray();
-                    }
-                }
-
-                // Compile global params ONCE per workflow registration. The resulting delegate is
-                // invoked once per ExecuteAllRulesAsync call (in ExecuteAllRuleByWorkflow) and its
-                // results passed as extra RuleParameters to each rule. See #714.
-                RuleExpressionParameter[] globalParamValues;
-                try
-                {
-                    globalParamValues = _ruleCompiler.GetRuleExpressionParameters(workflow.RuleExpressionType, workflow.GlobalParams, ruleParams);
-                }
-                catch (Exception ex)
-                {
-                    // Mirror the legacy per-rule error reporting when global-param compilation fails.
-                    foreach (var rule in workflow.Rules.Where(c => c.Enabled))
-                    {
-                        var msg = $"Error while compiling rule `{rule.RuleName}`: {ex.Message}";
-                        dictFunc.Add(rule.RuleName, Helpers.ToRuleExceptionResult(_reSettings, rule, new RuleException(msg, ex)));
-                    }
-                    // Drop the previous version's globals delegate, or it keeps running next to these error results.
-                    _rulesCache.RemoveGlobalParamsDelegate(compileRulesKey);
-                    _rulesCache.AddOrUpdateCompiledRule(compileRulesKey, workflowName, dictFunc);
-                    return true;
-                }
-
-                var globalParamExp = new Lazy<RuleExpressionParameter[]>(() => globalParamValues);
-
-                var globalParamsDelegate = globalParamValues.Length > 0
-                    ? _ruleCompiler.CompileScopedParams(workflow.RuleExpressionType, ruleParams, globalParamValues)
-                    : null;
-
-                var enabledRules = workflow.Rules.Where(c => c.Enabled).ToArray();
-                var compiledFuncs = new RuleFunc<RuleResultTree>[enabledRules.Length];
-
-                // Parallel compilation helps only when:
-                //   - the user opted in,
-                //   - they're not also on UseFastExpressionCompiler (which regresses ~3× under
-                //     parallel contention; FEC's internal locking serializes effort), and
-                //   - there are enough rules to amortize Parallel.For's scheduling cost.
-                var shouldParallelize = _reSettings.EnableParallelRuleCompilation
-                                     && !_reSettings.UseFastExpressionCompiler
-                                     && enabledRules.Length >= MinRulesForParallelCompilation;
-
-                if (shouldParallelize)
-                {
-                    try
-                    {
-                        Parallel.For(0, enabledRules.Length, i => {
-                            compiledFuncs[i] = CompileRule(enabledRules[i], workflow.RuleExpressionType, ruleParams, globalParamExp);
-                        });
-                    }
-                    catch (AggregateException ae) when (ae.InnerExceptions.Count > 0)
-                    {
-                        // Preserve the serial-compilation contract: the first rule that fails
-                        // to compile surfaces its own exception, not an AggregateException.
-                        System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(ae.InnerExceptions[0]).Throw();
-                    }
-                }
-                else
-                {
-                    for (var i = 0; i < enabledRules.Length; i++)
-                    {
-                        compiledFuncs[i] = CompileRule(enabledRules[i], workflow.RuleExpressionType, ruleParams, globalParamExp);
-                    }
-                }
-                for (var i = 0; i < enabledRules.Length; i++)
-                {
-                    dictFunc.Add(enabledRules[i].RuleName, compiledFuncs[i]);
-                }
-
-                // Update the globals delegate only once the rules compiled, so both caches hold the same version.
-                if (globalParamsDelegate != null)
-                {
-                    _rulesCache.AddOrUpdateGlobalParamsDelegate(compileRulesKey, globalParamsDelegate);
-                }
-                else
-                {
-                    _rulesCache.RemoveGlobalParamsDelegate(compileRulesKey);
-                }
-                _rulesCache.AddOrUpdateCompiledRule(compileRulesKey, workflowName, dictFunc);
-                return true;
-            }
-            else
+            var workflow = _rulesCache.GetWorkflow(workflowName, out var workflowTimestamp);
+            if (workflow == null)
             {
                 return false;
             }
+
+            // Calls that need the same rules at the same time, typically right after start-up, share one compilation
+            // and its outcome. The timestamp is part of the key so that a call made after AddOrUpdateWorkflow never
+            // joins a compilation of the previous version.
+            var compilationKey = (compileRulesKey, workflowTimestamp);
+            var compilation = _runningCompilations.GetOrAdd(compilationKey, _ => new Lazy<bool>(() => {
+                // Another call may have finished compiling between the check above and here.
+                if (!_rulesCache.AreCompiledRulesUpToDate(compileRulesKey, workflowName))
+                {
+                    CompileWorkflow(workflow, workflowName, workflowTimestamp, compileRulesKey, ruleParams);
+                }
+                return true;
+            }));
+            try
+            {
+                return compilation.Value;
+            }
+            finally
+            {
+                _runningCompilations.TryRemove(compilationKey, out _);
+            }
+        }
+
+        private void CompileWorkflow(Workflow workflow, string workflowName, long workflowTimestamp, string compileRulesKey, RuleParameter[] ruleParams)
+        {
+            var dictFunc = new Dictionary<string, RuleFunc<RuleResultTree>>();
+            if (_reSettings.AutoRegisterInputType)
+            {
+                var collector = new HashSet<Type>(_reSettings.CustomTypes.Safe());
+                var originalCount = collector.Count;
+
+                foreach (var rp in ruleParams)
+                {
+                    CollectAllElementTypes(rp.Type, collector);
+                }
+
+                // Only swap the array when new types were actually discovered. Reassigning it
+                // unconditionally replaces the reference on every registration, which breaks the
+                // ReferenceEquals-based cache in RuleExpressionParser and forces a fresh assembly
+                // scan each time workflows are added. See #749.
+                if (collector.Count != originalCount)
+                {
+                    _reSettings.CustomTypes = collector.ToArray();
+                }
+            }
+
+            // Compile global params ONCE per workflow registration. The resulting delegate is
+            // invoked once per ExecuteAllRulesAsync call (in ExecuteAllRuleByWorkflow) and its
+            // results passed as extra RuleParameters to each rule. See #714.
+            RuleExpressionParameter[] globalParamValues;
+            try
+            {
+                globalParamValues = _ruleCompiler.GetRuleExpressionParameters(workflow.RuleExpressionType, workflow.GlobalParams, ruleParams);
+            }
+            catch (Exception ex)
+            {
+                // Mirror the legacy per-rule error reporting when global-param compilation fails.
+                foreach (var rule in workflow.Rules.Where(c => c.Enabled))
+                {
+                    var msg = $"Error while compiling rule `{rule.RuleName}`: {ex.Message}";
+                    dictFunc.Add(rule.RuleName, Helpers.ToRuleExceptionResult(_reSettings, rule, new RuleException(msg, ex)));
+                }
+                // Drop the previous version's globals delegate, or it keeps running next to these error results.
+                _rulesCache.RemoveGlobalParamsDelegate(compileRulesKey);
+                _rulesCache.AddOrUpdateCompiledRule(compileRulesKey, workflowName, workflowTimestamp, dictFunc);
+                return;
+            }
+
+            var globalParamExp = new Lazy<RuleExpressionParameter[]>(() => globalParamValues);
+
+            var globalParamsDelegate = globalParamValues.Length > 0
+                ? _ruleCompiler.CompileScopedParams(workflow.RuleExpressionType, ruleParams, globalParamValues)
+                : null;
+
+            var enabledRules = workflow.Rules.Where(c => c.Enabled).ToArray();
+            var compiledFuncs = new RuleFunc<RuleResultTree>[enabledRules.Length];
+
+            // Parallel compilation helps only when:
+            //   - the user opted in,
+            //   - they're not also on UseFastExpressionCompiler (which regresses ~3× under
+            //     parallel contention; FEC's internal locking serializes effort), and
+            //   - there are enough rules to amortize Parallel.For's scheduling cost.
+            var shouldParallelize = _reSettings.EnableParallelRuleCompilation
+                                 && !_reSettings.UseFastExpressionCompiler
+                                 && enabledRules.Length >= MinRulesForParallelCompilation;
+
+            if (shouldParallelize)
+            {
+                try
+                {
+                    Parallel.For(0, enabledRules.Length, i => {
+                        compiledFuncs[i] = CompileRule(enabledRules[i], workflow.RuleExpressionType, ruleParams, globalParamExp);
+                    });
+                }
+                catch (AggregateException ae) when (ae.InnerExceptions.Count > 0)
+                {
+                    // Preserve the serial-compilation contract: the first rule that fails
+                    // to compile surfaces its own exception, not an AggregateException.
+                    System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(ae.InnerExceptions[0]).Throw();
+                }
+            }
+            else
+            {
+                for (var i = 0; i < enabledRules.Length; i++)
+                {
+                    compiledFuncs[i] = CompileRule(enabledRules[i], workflow.RuleExpressionType, ruleParams, globalParamExp);
+                }
+            }
+            for (var i = 0; i < enabledRules.Length; i++)
+            {
+                dictFunc.Add(enabledRules[i].RuleName, compiledFuncs[i]);
+            }
+
+            // Update the globals delegate only once the rules compiled, so both caches hold the same version.
+            if (globalParamsDelegate != null)
+            {
+                _rulesCache.AddOrUpdateGlobalParamsDelegate(compileRulesKey, globalParamsDelegate);
+            }
+            else
+            {
+                _rulesCache.RemoveGlobalParamsDelegate(compileRulesKey);
+            }
+            _rulesCache.AddOrUpdateCompiledRule(compileRulesKey, workflowName, workflowTimestamp, dictFunc);
         }
 
 
@@ -546,14 +582,14 @@ namespace RulesEngine
         /// This will execute the compiled rules 
         /// </summary>
         /// <param name="workflowName">The workflow name.</param>
+        /// <param name="compiledRulesCacheKey">The key from <see cref="GetCompiledRulesKey"/>.</param>
         /// <param name="ruleParameters">The inputs.</param>
         /// <param name="cancellationToken">Observed between rules.</param>
         /// <returns>list of rule result set</returns>
-        private List<RuleResultTree> ExecuteAllRuleByWorkflow(string workflowName, RuleParameter[] ruleParameters, CancellationToken cancellationToken = default)
+        private List<RuleResultTree> ExecuteAllRuleByWorkflow(string workflowName, string compiledRulesCacheKey, RuleParameter[] ruleParameters, CancellationToken cancellationToken = default)
         {
-            var result = new List<RuleResultTree>();
-            var compiledRulesCacheKey = GetCompiledRulesKey(workflowName, ruleParameters);
             var compiledRules = _rulesCache.GetCompiledRules(compiledRulesCacheKey);
+            var result = new List<RuleResultTree>(compiledRules.Count);
 
             RuleParameter[] extendedRuleParameters;
             Exception globalEvaluationException = null;
@@ -567,17 +603,25 @@ namespace RulesEngine
                 extendedRuleParameters = ruleParameters;
             }
 
-            var ruleByName = new Dictionary<string, Rule>();
-            foreach (var rule in _rulesCache.GetWorkflow(workflowName)?.Rules?.Where(c => c.Enabled) ?? Enumerable.Empty<Rule>())
+            // Resolved on every call because it reports an injected workflow that was removed or became circular
+            // after the rules were compiled.
+            var workflow = _rulesCache.GetWorkflow(workflowName);
+
+            Dictionary<string, Rule> ruleByName = null;
+            if (globalEvaluationException != null)
             {
-                ruleByName[rule.RuleName] = rule;
+                ruleByName = new Dictionary<string, Rule>();
+                foreach (var rule in workflow?.Rules?.Where(c => c.Enabled) ?? Enumerable.Empty<Rule>())
+                {
+                    ruleByName[rule.RuleName] = rule;
+                }
             }
 
             foreach (var compiledRule in compiledRules)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 RuleResultTree resultTree;
-                if (globalEvaluationException != null && ruleByName != null && ruleByName.TryGetValue(compiledRule.Key, out var rule))
+                if (ruleByName != null && ruleByName.TryGetValue(compiledRule.Key, out var rule))
                 {
                     var msg = $"Error while executing scoped params for rule `{rule.RuleName}` - {globalEvaluationException.Message}";
                     var errFn = Helpers.ToRuleExceptionResult(_reSettings, rule, new RuleException(msg, globalEvaluationException));
@@ -614,11 +658,6 @@ namespace RulesEngine
             };
         }
 
-        private static readonly JsonSerializerOptions ErrorMessageSerializerOptions = new JsonSerializerOptions
-        {
-            ReferenceHandler = System.Text.Json.Serialization.ReferenceHandler.IgnoreCycles
-        };
-
         /// <summary>
         /// The result
         /// </summary>
@@ -626,13 +665,22 @@ namespace RulesEngine
         /// <returns>Updated error message.</returns>
         private IEnumerable<RuleResultTree> FormatErrorMessages(IEnumerable<RuleResultTree> ruleResultList)
         {
-            if (_reSettings.EnableFormattedErrorMessage && ruleResultList != null)
+            if (_reSettings.EnableFormattedErrorMessage)
+            {
+                FormatErrorMessages(ruleResultList, new ErrorMessageFormatter());
+            }
+            return ruleResultList;
+        }
+
+        private static void FormatErrorMessages(IEnumerable<RuleResultTree> ruleResultList, ErrorMessageFormatter formatter)
+        {
+            if (ruleResultList != null)
             {
                 foreach (var ruleResult in ruleResultList)
                 {
                     if (ruleResult?.ChildResults != null)
                     {
-                        FormatErrorMessages(ruleResult.ChildResults);
+                        FormatErrorMessages(ruleResult.ChildResults, formatter);
                     }
 
                     if (ruleResult == null || ruleResult.IsSuccess)
@@ -640,69 +688,13 @@ namespace RulesEngine
                         continue;
                     }
 
-                    var errorMessage = ruleResult?.Rule?.ErrorMessage;
+                    var errorMessage = ruleResult.Rule?.ErrorMessage;
                     if (string.IsNullOrWhiteSpace(ruleResult.ExceptionMessage) && errorMessage != null)
                     {
-                        var errorParameters = Regex.Matches(errorMessage, ParamParseRegex);
-
-                        var inputs = ruleResult.Inputs;
-                        foreach (var param in errorParameters)
-                        {
-                            var paramVal = param?.ToString();
-                            var property = paramVal?.Substring(2, paramVal.Length - 3);
-                            if (property?.Split('.')?.Count() > 1)
-                            {
-                                errorMessage = UpdateErrorMessage(errorMessage, inputs, property);
-                            }
-                            else
-                            {
-                                var arrParams = inputs?.Select(c => new { Name = c.Key, c.Value });
-                                var model = arrParams?.Where(a => string.Equals(a.Name, property))?.FirstOrDefault();
-                                var value = model?.Value != null ? JsonSerializer.Serialize(model?.Value, ErrorMessageSerializerOptions) : null;
-                                errorMessage = errorMessage?.Replace($"$({property})", value ?? $"$({property})");
-                            }
-                        }
-                        ruleResult.ExceptionMessage = errorMessage;
+                        ruleResult.ExceptionMessage = formatter.Format(errorMessage, ruleResult);
                     }
-
                 }
             }
-            return ruleResultList;
-        }
-
-        /// <summary>
-        /// Resolves a dotted-path placeholder like $(input1.Inner.Name) against the rule inputs,
-        /// walking arbitrary depth. See #696.
-        /// </summary>
-        private static string UpdateErrorMessage(string errorMessage, IDictionary<string, object> inputs, string property)
-        {
-            var segments = property.Split('.');
-            var typeName = segments[0];
-            var model = inputs?.FirstOrDefault(c => string.Equals(c.Key, typeName));
-            if (model?.Value == null)
-            {
-                return errorMessage;
-            }
-
-            var modelJson = JsonSerializer.Serialize(model.Value.Value, ErrorMessageSerializerOptions);
-            JsonNode current = JsonNode.Parse(modelJson);
-            for (var i = 1; i < segments.Length && current != null; i++)
-            {
-                current = current is JsonObject jObj && jObj.TryGetPropertyValue(segments[i], out var next)
-                    ? next
-                    : null;
-            }
-
-            if (current == null)
-            {
-                return errorMessage;
-            }
-
-            // JsonValue (leaf scalar) should render without quotes; objects/arrays render as JSON.
-            var replacement = current is JsonValue v && v.TryGetValue<string>(out var stringValue)
-                ? stringValue
-                : current.ToString();
-            return errorMessage.Replace($"$({property})", replacement);
         }
         #endregion
     }

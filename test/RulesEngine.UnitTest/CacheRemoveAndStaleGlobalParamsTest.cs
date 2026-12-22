@@ -55,6 +55,12 @@ namespace RulesEngine.UnitTest
             Assert.False(resV2[0].Inputs.ContainsKey("bonus"));
         }
 
+        private static void AddCompiledRules(RulesCache cache, string key, string workflowName, IDictionary<string, RuleFunc<RuleResultTree>> rules)
+        {
+            cache.GetWorkflow(workflowName, out var timestamp);
+            cache.AddOrUpdateCompiledRule(key, workflowName, timestamp, rules);
+        }
+
         [Fact]
         public void RulesCache_RemoveWorkflow_DoesNotEvictOtherWorkflowWithSameNamePrefix()
         {
@@ -66,8 +72,8 @@ namespace RulesEngine.UnitTest
             cache.AddOrUpdateWorkflows("OrderApproval", wfOrderApproval);
 
             var dummyRules = new Dictionary<string, RuleFunc<RuleResultTree>>();
-            cache.AddOrUpdateCompiledRule("Order-input1_Object", "Order", dummyRules);
-            cache.AddOrUpdateCompiledRule("OrderApproval-input1_Object", "OrderApproval", dummyRules);
+            AddCompiledRules(cache, "Order-input1_Object", "Order", dummyRules);
+            AddCompiledRules(cache, "OrderApproval-input1_Object", "OrderApproval", dummyRules);
 
             Assert.True(cache.AreCompiledRulesUpToDate("Order-input1_Object", "Order"));
             Assert.True(cache.AreCompiledRulesUpToDate("OrderApproval-input1_Object", "OrderApproval"));
@@ -88,9 +94,9 @@ namespace RulesEngine.UnitTest
             cache.AddOrUpdateWorkflows("A-B", new Workflow { WorkflowName = "A-B" });
 
             var dummyRules = new Dictionary<string, RuleFunc<RuleResultTree>>();
-            cache.AddOrUpdateCompiledRule("A-input1_Object", "A", dummyRules);
-            cache.AddOrUpdateCompiledRule("A-input1_Object-input2_Object", "A", dummyRules);
-            cache.AddOrUpdateCompiledRule("A-B-input1_Object", "A-B", dummyRules);
+            AddCompiledRules(cache, "A-input1_Object", "A", dummyRules);
+            AddCompiledRules(cache, "A-input1_Object-input2_Object", "A", dummyRules);
+            AddCompiledRules(cache, "A-B-input1_Object", "A-B", dummyRules);
             cache.AddOrUpdateGlobalParamsDelegate("A-input1_Object", _ => new Dictionary<string, object>());
             cache.AddOrUpdateGlobalParamsDelegate("A-B-input1_Object", _ => new Dictionary<string, object>());
 
