@@ -510,8 +510,17 @@ namespace RulesEngine
         /// <param name="ruleParams">The inputs.</param>
         private void RegisterInputTypes(RuleParameter[] ruleParams)
         {
+            // Most compilations bring no new types. They return here, so they neither wait for the lock nor copy the array.
+            // The element types need no check, because CollectAllElementTypes skips them as well when the type itself is
+            // registered. The parser reads CustomTypes later and types are only ever added, so it finds them too.
+            var registeredTypes = _reSettings.CustomTypes ?? Array.Empty<Type>();
+            if (ruleParams.All(rp => registeredTypes.Contains(rp.Type)))
+            {
+                return;
+            }
+
             // Without the lock, calls that register different types at the same time overwrite each other's array.
-            // The workflow whose types were lost then fails to compile, and that result is cached.
+            // The workflow whose types were lost then fails to compile, and by default that result is cached.
             lock (_inputTypesLock)
             {
                 var collector = new HashSet<Type>(_reSettings.CustomTypes.Safe());
