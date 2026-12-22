@@ -15,6 +15,7 @@ All notable changes to this project will be documented in this file.
 - `RemoveWorkflow` no longer evicts compiled rules of other workflows whose name starts with the removed name (for example removing `A` while `A-B` exists), and a workflow update that removes or breaks its `GlobalParams` no longer keeps running the previous version's compiled globals (#758).
 - Nested rule `Operator` values are parsed case-insensitively at compile time, matching the validator, so `and`, `andalso`, `or` and `orelse` evaluate their child rules (#759).
 - The `EvaluateRule` action no longer fails when the target workflow declares `GlobalParams`. Forwarded values with the same name as one of the target workflow's own global parameters are dropped, because the target recomputes them (#626, #760).
+- `LocalParams` and `GlobalParams` with different expressions no longer share a cached delegate, which silently gave a rule the value of another rule's or workflow's param. This happened when the expressions differed only in the class of a static method (`ExtA.Limit(x)` and `ExtB.Limit(x)`), the type of a numeric or enum constant, or quotes inside a string. Swapping `ReSettings.CustomTypes` on a `RuleExpressionParser` no longer returns delegates compiled for the previous types. Regression in 6.0.1 (#727).
 
 ## [6.0.1]
 

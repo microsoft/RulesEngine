@@ -13,6 +13,7 @@ using System.Linq.Dynamic.Core.Parser;
 using System.Linq.Expressions;
 using System.Reflection;
 using System.Text.RegularExpressions;
+using System.Threading;
 
 namespace RulesEngine.ExpressionBuilders
 {
@@ -26,7 +27,9 @@ namespace RulesEngine.ExpressionBuilders
         private readonly ReSettings _reSettings;
         private readonly IDictionary<string, MethodInfo> _methodInfo;
         private readonly MemCache _compiledDelegateCache;
-        private readonly string _settingsFingerprint;
+        // The CustomTypes last seen and their version. Kept in one object so that both are replaced together.
+        private Tuple<Type[], int> _customTypesVersion;
+        private int _lastCustomTypesVersion;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="RuleExpressionParser"/> class.
@@ -42,48 +45,56 @@ namespace RulesEngine.ExpressionBuilders
             if (cacheConfig.SizeLimit > 0)
             {
                 _compiledDelegateCache = new MemCache(cacheConfig);
-                _settingsFingerprint = BuildSettingsFingerprint(_reSettings);
+                _customTypesVersion = Tuple.Create(_reSettings.CustomTypes, _lastCustomTypesVersion);
             }
         }
 
-        private static string BuildSettingsFingerprint(ReSettings settings)
+        /// <summary>
+        /// Gets a number that identifies the current <see cref="ReSettings.CustomTypes"/> in cache keys. The same
+        /// expression text can mean something else once the types are swapped (AutoRegisterInputType does this on
+        /// workflow registration). The other settings are not part of the keys: the cache belongs to this instance.
+        /// </summary>
+        private int GetCustomTypesVersion()
         {
-            var customTypesKey = settings.CustomTypes == null
-                ? "<null>"
-                : string.Join(",", settings.CustomTypes.Where(t => t != null).Select(t => t.AssemblyQualifiedName));
-            return $"cs={settings.IsExpressionCaseSensitive};fast={settings.UseFastExpressionCompiler};scan={settings.EnableAssemblyScanning};types={customTypesKey}";
+            var customTypes = _reSettings.CustomTypes;
+            var current = _customTypesVersion;
+            if (ReferenceEquals(current.Item1, customTypes))
+            {
+                return current.Item2;
+            }
+
+            var isSameSet = (current.Item1 ?? Type.EmptyTypes).SequenceEqual(customTypes ?? Type.EmptyTypes);
+            var version = isSameSet ? current.Item2 : Interlocked.Increment(ref _lastCustomTypesVersion);
+            _customTypesVersion = Tuple.Create(customTypes, version);
+            return version;
         }
 
         private string BuildCompileCacheKey(string expression, RuleParameter[] ruleParams, Type returnType)
         {
-            var paramKey = ruleParams == null
-                ? string.Empty
-                : string.Join("|", ruleParams.Select(c => c == null ? "<null>" : c.Name + "_" + (c.Type?.AssemblyQualifiedName ?? "<null>")));
             var returnTypeKey = returnType?.AssemblyQualifiedName ?? "<null>";
-            return $"S[{_settingsFingerprint}]|R[{returnTypeKey}]|P[{paramKey}]|E[{expression}]";
+            return $"T[{GetCustomTypesVersion()}]|R[{returnTypeKey}]|P[{DescribeParams(ruleParams)}]|E[{expression}]";
         }
 
         private string BuildScopedParamsCacheKey(RuleParameter[] ruleParams, RuleExpressionParameter[] ruleExpParams)
         {
-            var paramKey = ruleParams == null
-                ? string.Empty
-                : string.Join("|", ruleParams.Select(c => c == null ? "<null>" : c.Name + "_" + (c.Type?.AssemblyQualifiedName ?? "<null>")));
-            var scopedKey = ruleExpParams == null
-                ? string.Empty
-                : string.Join("|", ruleExpParams.Select(c => DescribeScopedParam(c)));
-            return $"SCOPED|S[{_settingsFingerprint}]|P[{paramKey}]|X[{scopedKey}]";
+            // Describe the values by their source text. Expression.ToString() is ambiguous: it leaves out the declaring
+            // type of a static method, the type of a constant and the escaping of quotes, among others.
+            var scopedKey = string.Join("|", ruleExpParams.Select(c =>
+                $"{DescribeParam(c.ParameterExpression.Name, c.ParameterExpression.Type)}={c.SourceExpression.Length}:{c.SourceExpression}"));
+            return $"SCOPED|T[{GetCustomTypesVersion()}]|P[{DescribeParams(ruleParams)}]|X[{scopedKey}]";
         }
 
-        private static string DescribeScopedParam(RuleExpressionParameter expParam)
+        private static string DescribeParams(RuleParameter[] ruleParams)
         {
-            if (expParam?.ParameterExpression == null)
-            {
-                return "<null>";
-            }
-            var name = expParam.ParameterExpression.Name;
-            var type = expParam.ParameterExpression.Type?.AssemblyQualifiedName ?? "<null>";
-            var value = expParam.ValueExpression?.ToString() ?? "<null>";
-            return $"{name}_{type}=[{value}]";
+            return ruleParams == null
+                ? string.Empty
+                : string.Join("|", ruleParams.Select(c => c == null ? "<null>" : DescribeParam(c.Name, c.Type)));
+        }
+
+        // Free text in a key is prefixed with its length, so that it cannot be mistaken for the separators around it.
+        private static string DescribeParam(string name, Type type)
+        {
+            return $"{name?.Length}:{name}_{type?.AssemblyQualifiedName ?? "<null>"}";
         }
 
         private void PopulateMethodInfo()
@@ -219,7 +230,8 @@ namespace RulesEngine.ExpressionBuilders
         {
             ruleExpParams = ruleExpParams ?? new RuleExpressionParameter[] { };
 
-            if (_compiledDelegateCache == null)
+            // Without its source text a param cannot be told apart from others, so do not cache it.
+            if (_compiledDelegateCache == null || ruleExpParams.Any(c => c.SourceExpression == null))
             {
                 return CompileExpression(CreateDictionaryExpression(ruleParams, ruleExpParams));
             }

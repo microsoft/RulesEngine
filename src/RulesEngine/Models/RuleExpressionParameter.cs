@@ -23,5 +23,10 @@ namespace RulesEngine.Models
         /// </summary>
         public Expression ValueExpression { get; set; }
 
+        /// <summary>
+        /// Gets or sets the text that <see cref="ValueExpression"/> was parsed from. It identifies the value in cache keys.
+        /// </summary>
+        internal string SourceExpression { get; set; }
+
     }
 }
