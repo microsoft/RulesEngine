@@ -15,6 +15,9 @@ All notable changes to this project will be documented in this file.
 - `RemoveWorkflow` no longer evicts compiled rules of other workflows whose name starts with the removed name (for example removing `A` while `A-B` exists), and a workflow update that removes or breaks its `GlobalParams` no longer keeps running the previous version's compiled globals (#758).
 - Nested rule `Operator` values are parsed case-insensitively at compile time, matching the validator, so `and`, `andalso`, `or` and `orelse` evaluate their child rules (#759).
 - The `EvaluateRule` action no longer fails when the target workflow declares `GlobalParams`. Forwarded values with the same name as one of the target workflow's own global parameters are dropped, because the target recomputes them (#626, #760).
+- `LocalParams` and `GlobalParams` with different expressions no longer share a cached delegate, which silently gave a rule the value of another rule's or workflow's param. This happened when the expressions differed only in the class of a static method (`ExtA.Limit(x)` and `ExtB.Limit(x)`), the type of a numeric or enum constant, or quotes inside a string. When a type is removed from the `ReSettings.CustomTypes` of a `RuleExpressionParser` or replaced, expressions are compiled again instead of using the delegates of the previous types. Regression in 6.0.1 (#727).
+- With `EnableExceptionAsErrorMessageForRuleExpressionParsing` set to `false`, the default value of an expression that could not be parsed is no longer taken from the cache after more types are registered. It is parsed again when another workflow or an `OutputExpression` uses it. Rules that are already compiled keep the default value until their workflow is updated.
+- Cached expressions use less memory. Every cache key contained a copy of the full name of each input type, which is hundreds of characters long for a nested generic type. The keys now refer to these names instead of copying them.
 
 ## [6.0.1]
 
