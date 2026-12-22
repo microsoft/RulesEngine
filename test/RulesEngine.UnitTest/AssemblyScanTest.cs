@@ -8,7 +8,11 @@ using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Linq.Dynamic.Core;
 using System.Linq.Dynamic.Core.CustomTypeProviders;
+using System.IO;
+using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Runtime.Loader;
+using System.Threading;
 using Xunit;
 
 namespace RulesEngine.UnitTest
@@ -67,6 +71,110 @@ namespace RulesEngine.UnitTest
             {
                 context.Unload();
             }
+        }
+
+        [Fact]
+        public void Scan_DoesNotKeepAnUnloadedAssemblyInMemory()
+        {
+            var assembly = ScanAndUnloadAssembly();
+
+            for (var i = 0; i < 20 && assembly.IsAlive; i++)
+            {
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+            }
+            Assert.False(assembly.IsAlive);
+        }
+
+        // Not inlined, so that no local variable of the test refers to the assembly.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static WeakReference ScanAndUnloadAssembly()
+        {
+            var context = new AssemblyLoadContext("unloaded", isCollectible: true);
+            var assembly = context.LoadFromAssemblyPath(typeof(AssemblyScanTest).Assembly.Location);
+            Assert.Contains(assembly.GetType(typeof(MarkedType).FullName), GetTypes());
+            context.Unload();
+            return new WeakReference(assembly);
+        }
+
+        [DynamicLinqType]
+        public static class LateType
+        {
+        }
+
+        private sealed class FakeAssembly : Assembly
+        {
+            private readonly Func<Type[]> _getTypes;
+
+            public FakeAssembly(Func<Type[]> getTypes) => _getTypes = getTypes;
+
+            public int Scans { get; private set; }
+
+            public override Type[] GetTypes()
+            {
+                Scans++;
+                return _getTypes();
+            }
+
+            public override Type[] GetExportedTypes() => GetTypes();
+        }
+
+        private sealed class TypeWithMissingAttribute : TypeDelegator
+        {
+            public TypeWithMissingAttribute() : base(typeof(object))
+            {
+            }
+
+            public override bool IsDefined(Type attributeType, bool inherit) => throw new FileNotFoundException();
+        }
+
+        [Theory]
+        [InlineData("base class of one type")]
+        [InlineData("everything")]
+        [InlineData("attribute of one type")]
+        public void Scan_TypesThatFailToLoad_AreFoundOnceTheyLoad(string missing)
+        {
+            var assembly = new FakeAssembly(() => missing switch {
+                "base class of one type" => throw new ReflectionTypeLoadException(new[] { typeof(MarkedType), null }, new Exception[] { new FileNotFoundException() }),
+                "everything" => throw new FileNotFoundException(),
+                "attribute of one type" => new Type[] { typeof(MarkedType), new TypeWithMissingAttribute() },
+                _ => new[] { typeof(MarkedType), typeof(LateType) }
+            });
+
+            Assert.DoesNotContain(typeof(LateType), new CustomTypeProvider(null).GetMarkedTypes(assembly));
+
+            missing = "nothing";
+            for (var i = 0; i < 2; i++)
+            {
+                Assert.Equal(new[] { typeof(MarkedType), typeof(LateType) }, new CustomTypeProvider(null).GetMarkedTypes(assembly));
+            }
+            // The incomplete scan and the complete one, which is remembered.
+            Assert.Equal(2, assembly.Scans);
+        }
+
+        [Fact]
+        public void Scan_ExceptionOnAnotherThread_IsIgnored()
+        {
+            var assembly = new FakeAssembly(() => {
+                var thread = new Thread(() => {
+                    try
+                    {
+                        throw new InvalidOperationException();
+                    }
+                    catch (InvalidOperationException)
+                    {
+                    }
+                });
+                thread.Start();
+                thread.Join();
+                return new[] { typeof(MarkedType) };
+            });
+
+            for (var i = 0; i < 2; i++)
+            {
+                Assert.Equal(new[] { typeof(MarkedType) }, new CustomTypeProvider(null).GetMarkedTypes(assembly));
+            }
+            Assert.Equal(1, assembly.Scans);
         }
     }
 }

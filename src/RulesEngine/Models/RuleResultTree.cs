@@ -16,6 +16,8 @@ namespace RulesEngine.Models
     public class RuleResultTree
     {
         private Dictionary<string, object> _inputs;
+
+        // What _inputs is built from. Null once it is built, or a kept result would still hold inputs that were removed from it.
         private RuleParameter[] _ruleParameters;
 
         /// <summary>
@@ -49,9 +51,13 @@ namespace RulesEngine.Models
         {
             get
             {
-                if (_inputs == null && _ruleParameters != null)
+                // Threads that get here at the same time must return the same dictionary. _inputs is set before
+                // _ruleParameters is cleared, so a thread that finds no parameters finds the dictionary.
+                var ruleParameters = Volatile.Read(ref _ruleParameters);
+                if (ruleParameters != null)
                 {
-                    Interlocked.CompareExchange(ref _inputs, Helpers.ToInputDictionary(_ruleParameters), null);
+                    Interlocked.CompareExchange(ref _inputs, Helpers.ToInputDictionary(ruleParameters), null);
+                    Volatile.Write(ref _ruleParameters, null);
                 }
                 return _inputs;
             }
@@ -81,9 +87,10 @@ namespace RulesEngine.Models
         /// <returns><c>true</c> if the input exists; otherwise, <c>false</c>.</returns>
         internal bool TryGetInput(string name, out object value)
         {
-            if (_inputs == null && _ruleParameters != null)
+            var ruleParameters = Volatile.Read(ref _ruleParameters);
+            if (ruleParameters != null)
             {
-                foreach (var ruleParameter in _ruleParameters)
+                foreach (var ruleParameter in ruleParameters)
                 {
                     if (string.Equals(ruleParameter.Name, name))
                     {

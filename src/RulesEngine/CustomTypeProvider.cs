@@ -10,6 +10,7 @@ using System.Linq.Dynamic.Core;
 using System.Linq.Dynamic.Core.CustomTypeProviders;
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using System.Runtime.ExceptionServices;
 
 namespace RulesEngine
 {
@@ -20,8 +21,8 @@ namespace RulesEngine
     /// </summary>
     public class CustomTypeProvider : DefaultDynamicLinqCustomTypeProvider
     {
-        // The [DynamicLinqType] types of each scanned assembly, shared by all providers. An assembly's types don't change
-        // once it is loaded. Weak keys, so that an unloadable assembly is not kept alive.
+        // The [DynamicLinqType] types of each completely scanned assembly, shared by all providers. They don't change once
+        // they are loaded. Weak keys, so that an unloadable assembly is not kept alive.
         private static readonly ConditionalWeakTable<Assembly, Type[]> MarkedTypesByAssembly = new ConditionalWeakTable<Assembly, Type[]>();
 
         private readonly HashSet<Type> _types;
@@ -100,9 +101,41 @@ namespace RulesEngine
             var markedTypes = new HashSet<Type>();
             foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
             {
-                markedTypes.UnionWith(MarkedTypesByAssembly.GetValue(assembly, a => FindTypesMarkedWithDynamicLinqTypeAttribute(new[] { a })));
+                markedTypes.UnionWith(GetMarkedTypes(assembly));
             }
             return markedTypes;
+        }
+
+        internal Type[] GetMarkedTypes(Assembly assembly)
+        {
+            if (MarkedTypesByAssembly.TryGetValue(assembly, out var types))
+            {
+                return types;
+            }
+
+            // The scan leaves out types that can't be loaded and hides the exceptions. Those types may load later, for example
+            // when a plugin's dependency becomes available, so only a scan without any exception is remembered.
+            var threadId = Environment.CurrentManagedThreadId;
+            var isComplete = true;
+            void OnException(object sender, FirstChanceExceptionEventArgs e)
+            {
+                // Also called for exceptions on other threads.
+                if (Environment.CurrentManagedThreadId == threadId)
+                {
+                    isComplete = false;
+                }
+            }
+
+            AppDomain.CurrentDomain.FirstChanceException += OnException;
+            try
+            {
+                types = FindTypesMarkedWithDynamicLinqTypeAttribute(new[] { assembly });
+            }
+            finally
+            {
+                AppDomain.CurrentDomain.FirstChanceException -= OnException;
+            }
+            return isComplete ? MarkedTypesByAssembly.GetValue(assembly, _ => types) : types;
         }
     }
 }

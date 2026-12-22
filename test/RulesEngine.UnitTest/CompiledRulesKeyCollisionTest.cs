@@ -86,5 +86,21 @@ namespace RulesEngine.UnitTest
             Assert.True(resB[0].IsSuccess);
             Assert.True(string.IsNullOrEmpty(resB[0].ExceptionMessage));
         }
+
+        [Fact]
+        public async Task ExecuteAllRulesAsync_WorkflowAndInputNamesThatGiveTheSameKey_RunTheirOwnRules()
+        {
+            // Both keys are "A-B-C_System.Int32".
+            var engine = new RulesEngine(new[] {
+                new Workflow { WorkflowName = "A", Rules = new[] { new Rule { RuleName = "RuleOfA", Expression = "true" } } },
+                new Workflow { WorkflowName = "A-B", Rules = new[] { new Rule { RuleName = "RuleOfAB", Expression = "true" } } }
+            });
+
+            for (var i = 0; i < 2; i++)
+            {
+                Assert.Equal("RuleOfA", (await engine.ExecuteAllRulesAsync("A", new RuleParameter("B-C", 1)))[0].Rule.RuleName);
+                Assert.Equal("RuleOfAB", (await engine.ExecuteAllRulesAsync("A-B", new RuleParameter("C", 1)))[0].Rule.RuleName);
+            }
+        }
     }
 }

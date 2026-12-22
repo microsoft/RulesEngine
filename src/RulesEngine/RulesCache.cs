@@ -7,46 +7,25 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 
 namespace RulesEngine
 {
     /// <summary>Class RulesCache.</summary>
     internal class RulesCache
     {
-        /// <summary>The compile rules</summary>
-        private readonly MemCache _compileRules;
+        /// <summary>The compiled workflows, by workflow name and input names and types.</summary>
+        private readonly MemCache _compiledWorkflows;
 
-        /// <summary>Per-workflow compiled delegate that evaluates all global params once.</summary>
-        private readonly MemCache _compiledGlobalParams;
-
-        /// <summary>The workflow rules</summary>
+        /// <summary>The workflow rules with their version</summary>
         private readonly ConcurrentDictionary<string, (Workflow, long)> _workflow = new ConcurrentDictionary<string, (Workflow, long)>();
 
+        private long _lastVersion;
 
         public RulesCache(ReSettings reSettings)
         {
-            _compileRules = new MemCache(reSettings.CacheConfig);
-            _compiledGlobalParams = new MemCache(reSettings.CacheConfig);
+            _compiledWorkflows = new MemCache(reSettings.CacheConfig);
         }
-
-        /// <summary>Adds or updates the workflow-level global-params delegate.</summary>
-        public void AddOrUpdateGlobalParamsDelegate(string compiledRuleKey, Func<object[], Dictionary<string, object>> globalParamsDelegate)
-        {
-            _compiledGlobalParams.Set(compiledRuleKey, globalParamsDelegate);
-        }
-
-        /// <summary>Gets the workflow-level global-params delegate, or null if the workflow has no globals.</summary>
-        public Func<object[], Dictionary<string, object>> GetGlobalParamsDelegate(string compiledRuleKey)
-        {
-            return _compiledGlobalParams.Get<Func<object[], Dictionary<string, object>>>(compiledRuleKey);
-        }
-
-        /// <summary>Removes any cached workflow-level global-params delegate for the specified compiled rule key.</summary>
-        public void RemoveGlobalParamsDelegate(string compiledRuleKey)
-        {
-            _compiledGlobalParams.Remove(compiledRuleKey);
-        }
-
 
         /// <summary>Determines whether [contains workflow rules] [the specified workflow name].</summary>
         /// <param name="workflowName">Name of the workflow.</param>
@@ -79,46 +58,46 @@ namespace RulesEngine
         /// <param name="rules">The rules.</param>
         public void AddOrUpdateWorkflows(string workflowName, Workflow rules)
         {
-            long ticks = DateTime.UtcNow.Ticks;
-            // Always later than the version it replaces, even within one clock tick or when the clock is set back.
-            _workflow.AddOrUpdate(workflowName, (rules, ticks), (k, v) => (rules, Math.Max(ticks, v.Item2 + 1)));
+            // Every registration gets its own version, also when the workflow was removed in between. Versions are only
+            // compared for equality.
+            _workflow[workflowName] = (rules, Interlocked.Increment(ref _lastVersion));
         }
 
-        /// <summary>Adds the or update compiled rule.</summary>
-        /// <param name="compiledRuleKey">The compiled rule key.</param>
-        /// <param name="workflowName">The workflow the rules were compiled from.</param>
-        /// <param name="workflowTimestamp">The timestamp of the workflow version the rules were compiled from, as returned by
-        /// <see cref="GetWorkflow(string, out long)"/>. The time of compilation would hide an update made while compiling.</param>
-        /// <param name="compiledRule">The compiled rule.</param>
-        public void AddOrUpdateCompiledRule(string compiledRuleKey, string workflowName, long workflowTimestamp, IDictionary<string, RuleFunc<RuleResultTree>> compiledRule)
+        /// <summary>Adds or replaces a compiled workflow.</summary>
+        /// <param name="compiledRulesKey">The compiled rules key.</param>
+        /// <param name="compiledWorkflow">The compiled workflow.</param>
+        public void AddOrUpdateCompiledWorkflow(string compiledRulesKey, CompiledWorkflow compiledWorkflow)
         {
-            _compileRules.Set(compiledRuleKey, (compiledRule, workflowTimestamp, workflowName));
+            _compiledWorkflows.Set(compiledRulesKey, compiledWorkflow);
         }
 
-        /// <summary>Checks if the compiled rules are up-to-date.</summary>
-        /// <param name="compiledRuleKey">The compiled rule key.</param>
+        /// <summary>Gets the compiled workflow if it is up to date.</summary>
+        /// <param name="compiledRulesKey">The compiled rules key.</param>
         /// <param name="workflowName">The workflow name.</param>
-         /// <returns>
-        ///   <c>true</c> if the rules were compiled from the current version of the workflow; otherwise, <c>false</c>.</returns>
-        public bool AreCompiledRulesUpToDate(string compiledRuleKey, string workflowName)
+        /// <param name="compiledWorkflow">The compiled workflow. Only valid when the method returns <c>true</c>.</param>
+        /// <returns>
+        ///   <c>true</c> if it was compiled from the current version of the workflow; otherwise, <c>false</c>.</returns>
+        public bool TryGetCompiledWorkflow(string compiledRulesKey, string workflowName, out CompiledWorkflow compiledWorkflow)
         {
-            if (_compileRules.TryGetValue(compiledRuleKey, out (IDictionary<string, RuleFunc<RuleResultTree>> rules, long tick, string workflowName) compiledRulesObj))
-            {
-                if (_workflow.TryGetValue(workflowName, out (Workflow rules, long tick) WorkflowsObj))
-                {
-                    return compiledRulesObj.tick == WorkflowsObj.tick;
-                }
-            }
+            compiledWorkflow = GetCompiledWorkflow(compiledRulesKey);
+            return compiledWorkflow != null
+                && _workflow.TryGetValue(workflowName, out (Workflow rules, long version) current)
+                && compiledWorkflow.Version == current.version;
+        }
 
-            return false;
+        /// <summary>Gets the compiled workflow of any version.</summary>
+        /// <param name="compiledRulesKey">The compiled rules key.</param>
+        /// <returns>The compiled workflow, or <c>null</c> if there is none.</returns>
+        internal CompiledWorkflow GetCompiledWorkflow(string compiledRulesKey)
+        {
+            return _compiledWorkflows.Get<CompiledWorkflow>(compiledRulesKey);
         }
 
         /// <summary>Clears this instance.</summary>
         public void Clear()
         {
             _workflow.Clear();
-            _compileRules.Clear();
-            _compiledGlobalParams.Clear();
+            _compiledWorkflows.Clear();
         }
 
         /// <summary>Gets the work flow rules.</summary>
@@ -130,21 +109,21 @@ namespace RulesEngine
             return GetWorkflow(workflowName, null, out _);
         }
 
-        /// <summary>Gets the workflow together with the timestamp of its current version.</summary>
+        /// <summary>Gets the workflow together with its current version.</summary>
         /// <param name="workflowName">Name of the workflow.</param>
-        /// <param name="timestamp">The timestamp to store with the rules compiled from it.</param>
+        /// <param name="version">The version to store with the rules compiled from it.</param>
         /// <returns>The workflow, or <c>null</c> if it does not exist.</returns>
-        public Workflow GetWorkflow(string workflowName, out long timestamp)
+        public Workflow GetWorkflow(string workflowName, out long version)
         {
-            return GetWorkflow(workflowName, null, out timestamp);
+            return GetWorkflow(workflowName, null, out version);
         }
 
-        private Workflow GetWorkflow(string workflowName, HashSet<string> visited, out long timestamp)
+        private Workflow GetWorkflow(string workflowName, HashSet<string> visited, out long version)
         {
-            timestamp = 0;
-            if (_workflow.TryGetValue(workflowName, out (Workflow rules, long tick) WorkflowsObj))
+            version = 0;
+            if (_workflow.TryGetValue(workflowName, out (Workflow rules, long version) WorkflowsObj))
             {
-                timestamp = WorkflowsObj.tick;
+                version = WorkflowsObj.version;
                 var workflow = WorkflowsObj.rules;
                 if (workflow.WorkflowsToInject?.Any() == true)
                 {
@@ -194,15 +173,6 @@ namespace RulesEngine
             }
         }
 
-
-        /// <summary>Gets the compiled rules.</summary>
-        /// <param name="compiledRulesKey">The compiled rules key.</param>
-        /// <returns>CompiledRule.</returns>
-        public IDictionary<string, RuleFunc<RuleResultTree>> GetCompiledRules(string compiledRulesKey)
-        {
-            return _compileRules.Get<(IDictionary<string, RuleFunc<RuleResultTree>> rules, long tick, string workflowName)>(compiledRulesKey).rules;
-        }
-
         /// <summary>Removes the specified workflow name.</summary>
         /// <param name="workflowName">Name of the workflow.</param>
         public void Remove(string workflowName)
@@ -210,14 +180,13 @@ namespace RulesEngine
             if (_workflow.TryRemove(workflowName, out var workflowObj))
             {
                 // Match on the stored workflow name: a key prefix can't tell workflow "A" from "A-B".
-                var compiledKeysToRemove = _compileRules.GetKeys()
-                    .Where(key => _compileRules.TryGetValue(key, out (IDictionary<string, RuleFunc<RuleResultTree>> rules, long tick, string workflowName) entry)
-                        && string.Equals(entry.workflowName, workflowName, StringComparison.Ordinal))
+                var compiledKeysToRemove = _compiledWorkflows.GetKeys()
+                    .Where(key => _compiledWorkflows.TryGetValue(key, out CompiledWorkflow entry)
+                        && string.Equals(entry.WorkflowName, workflowName, StringComparison.Ordinal))
                     .ToList();
                 foreach (var key in compiledKeysToRemove)
                 {
-                    _compileRules.Remove(key);
-                    _compiledGlobalParams.Remove(key);
+                    _compiledWorkflows.Remove(key);
                 }
             }
         }
