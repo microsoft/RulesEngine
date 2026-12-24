@@ -10,9 +10,9 @@ using System.Linq.Dynamic.Core;
 using System.Linq.Dynamic.Core.CustomTypeProviders;
 using System.IO;
 using System.Reflection;
+using System.Reflection.Emit;
 using System.Runtime.CompilerServices;
 using System.Runtime.Loader;
-using System.Threading;
 using Xunit;
 
 namespace RulesEngine.UnitTest
@@ -153,21 +153,18 @@ namespace RulesEngine.UnitTest
         }
 
         [Fact]
-        public void Scan_ExceptionOnAnotherThread_IsIgnored()
+        public void Scan_ExceptionHandledWhileLoadingTypes_IsIgnored()
         {
+            // For example an AssemblyResolve handler that looks in several folders.
             var assembly = new FakeAssembly(() => {
-                var thread = new Thread(() => {
-                    try
-                    {
-                        throw new InvalidOperationException();
-                    }
-                    catch (InvalidOperationException)
-                    {
-                    }
-                });
-                thread.Start();
-                thread.Join();
-                return new[] { typeof(MarkedType) };
+                try
+                {
+                    throw new FileNotFoundException();
+                }
+                catch (FileNotFoundException)
+                {
+                    return new[] { typeof(MarkedType) };
+                }
             });
 
             for (var i = 0; i < 2; i++)
@@ -175,6 +172,20 @@ namespace RulesEngine.UnitTest
                 Assert.Equal(new[] { typeof(MarkedType) }, new CustomTypeProvider(null).GetMarkedTypes(assembly));
             }
             Assert.Equal(1, assembly.Scans);
+        }
+
+        [Fact]
+        public void Scan_TreatsDynamicAssembliesLikeDynamicLinq()
+        {
+            var assembly = AssemblyBuilder.DefineDynamicAssembly(new AssemblyName("dynamic"), AssemblyBuilderAccess.RunAndCollect);
+            var typeBuilder = assembly.DefineDynamicModule("dynamic").DefineType("MarkedDynamicType", TypeAttributes.Public);
+            typeBuilder.SetCustomAttribute(new CustomAttributeBuilder(typeof(DynamicLinqTypeAttribute).GetConstructor(Type.EmptyTypes), Array.Empty<object>()));
+            var type = typeBuilder.CreateType();
+            Assert.True(type.IsDefined(typeof(DynamicLinqTypeAttribute), false));
+
+            var expected = new DefaultDynamicLinqCustomTypeProvider(ParsingConfig.Default).GetCustomTypes();
+
+            Assert.Equal(expected.Contains(type), GetTypes().Contains(type));
         }
     }
 }

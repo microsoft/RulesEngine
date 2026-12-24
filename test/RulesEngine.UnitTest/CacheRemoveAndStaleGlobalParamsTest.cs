@@ -5,6 +5,7 @@ using RulesEngine.Models;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Xunit;
 
@@ -58,9 +59,14 @@ namespace RulesEngine.UnitTest
 
         private static void AddCompiledWorkflow(RulesCache cache, string key, string workflowName)
         {
+            cache.AddOrUpdateCompiledWorkflow(key, CompileWorkflow(cache, workflowName));
+        }
+
+        private static CompiledWorkflow CompileWorkflow(RulesCache cache, string workflowName)
+        {
             cache.GetWorkflow(workflowName, out var version);
-            cache.AddOrUpdateCompiledWorkflow(key, new CompiledWorkflow(workflowName, version,
-                new Dictionary<string, (Rule, RuleFunc<RuleResultTree>)>(), _ => new Dictionary<string, object>()));
+            return new CompiledWorkflow(workflowName, version,
+                new Dictionary<string, (Rule, RuleFunc<RuleResultTree>)>(), _ => new Dictionary<string, object>());
         }
 
         private static bool IsUpToDate(RulesCache cache, string key, string workflowName)
@@ -114,6 +120,74 @@ namespace RulesEngine.UnitTest
             cache.Remove("A-B");
 
             Assert.Null(cache.GetCompiledWorkflow("A-B-input1_Object"));
+        }
+
+        [Theory]
+        [InlineData("update")]
+        [InlineData("remove")]
+        [InlineData("clear")]
+        [InlineData("remove and add again")]
+        public void RulesCache_WorkflowChangedWhileCompiling_DoesNotKeepTheOutdatedRules(string change)
+        {
+            var cache = new RulesCache(new ReSettings());
+            var workflow = new Workflow { WorkflowName = "wf" };
+            cache.AddOrUpdateWorkflows("wf", workflow);
+            var outdated = CompileWorkflow(cache, "wf");
+
+            switch (change)
+            {
+                case "clear":
+                    cache.Clear();
+                    break;
+                case "remove":
+                    cache.Remove("wf");
+                    break;
+                case "remove and add again":
+                    cache.Remove("wf");
+                    cache.AddOrUpdateWorkflows("wf", workflow);
+                    break;
+                default:
+                    cache.AddOrUpdateWorkflows("wf", workflow);
+                    break;
+            }
+            cache.AddOrUpdateCompiledWorkflow("key", outdated);
+
+            Assert.Null(cache.GetCompiledWorkflow("key"));
+        }
+
+        [Fact]
+        public async Task RulesCache_WorkflowRemovedWhileStoringItsCompiledRules_KeepsNothing()
+        {
+            const int rounds = 20000;
+            var cache = new RulesCache(new ReSettings());
+            var workflow = new Workflow { WorkflowName = "wf" };
+            CompiledWorkflow compiledWorkflow = null;
+            var kept = 0;
+            using var barrier = new Barrier(2);
+
+            // Both threads act on the same workflow at the same moment, then one of them checks what is left.
+            var remove = Task.Factory.StartNew(() => {
+                for (var i = 0; i < rounds; i++)
+                {
+                    cache.AddOrUpdateWorkflows("wf", workflow);
+                    compiledWorkflow = CompileWorkflow(cache, "wf");
+                    barrier.SignalAndWait();
+                    cache.Remove("wf");
+                    barrier.SignalAndWait();
+                    kept += cache.GetCompiledWorkflow("key") == null ? 0 : 1;
+                }
+            }, TaskCreationOptions.LongRunning);
+            var store = Task.Factory.StartNew(() => {
+                for (var i = 0; i < rounds; i++)
+                {
+                    barrier.SignalAndWait();
+                    cache.AddOrUpdateCompiledWorkflow("key", compiledWorkflow);
+                    barrier.SignalAndWait();
+                }
+            }, TaskCreationOptions.LongRunning);
+            await Task.WhenAll(remove, store);
+
+            Assert.Equal(0, kept);
         }
 
         [Fact]

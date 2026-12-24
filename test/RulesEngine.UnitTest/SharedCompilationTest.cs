@@ -146,14 +146,19 @@ namespace RulesEngine.UnitTest
 
             var callBeforeUpdate = StartCalls(engine, 1).calls.Single();
             Assert.True(rules.Started.Wait(Timeout));
-            engine.AddOrUpdateWorkflow(new Workflow { WorkflowName = "wf", Rules = new[] { new Rule { RuleName = "v2", Expression = "true" } } });
+            var updatedRules = new ObservedRules(new Rule { RuleName = "v2", Expression = "true" });
+            updatedRules.Release.Set();
+            engine.AddOrUpdateWorkflow(new Workflow { WorkflowName = "wf", Rules = updatedRules });
+            updatedRules.SetRegistered();
 
             // Does not wait for, or get the result of, the compilation of v1 that is still held.
             Assert.Equal("v2", await StartCalls(engine, 1).calls.Single().WaitAsync(Timeout));
 
             rules.Release.Set();
-            await callBeforeUpdate;
+            Assert.Equal("v1", await callBeforeUpdate);
             Assert.Equal("v2", await ExecuteAsync(engine));
+            // The compiled rules of v1, which were finished last, did not replace those of v2.
+            Assert.Equal(1, updatedRules.Compilations);
         }
 
         [Fact]

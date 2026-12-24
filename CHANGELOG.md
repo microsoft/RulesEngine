@@ -15,7 +15,7 @@ All notable changes to this project will be documented in this file.
 - Simultaneous first calls of a workflow share one compilation instead of each compiling all of its rules. If it throws, the waiting calls compile again and throw their own exception.
 
 ### Fixes
-- A workflow that is updated, or removed and added again, while its previous version is being compiled is no longer ignored. The compiled rules of the previous version were stored as up to date and stayed in use until the next update.
+- A workflow that is updated, or removed and added again, while its previous version is being compiled is no longer ignored. The compiled rules of the previous version were stored as up to date and stayed in use until the next update. The compiled rules of a workflow that is removed while it is being compiled no longer stay in memory either.
 - Calls no longer fail when other calls fill the cache of compiled rules (`CacheConfig.SizeLimit`, 1000 entries by default) at the same time. `ExecuteAllRulesAsync` could throw a `NullReferenceException`, and `ExecuteActionWorkflowAsync` could wrongly report that the workflow "does not contain any rule named" the requested rule.
 - A call runs one version of a workflow. If the workflow was updated during the call, rules of one version could run with the `GlobalParams` of another.
 - `AutoRegisterInputType` no longer replaces `ReSettings.CustomTypes` with a new array on every workflow registration when no new types were discovered. The unconditional reassignment broke the `ReferenceEquals` cache in `RuleExpressionParser`, forcing a fresh `CustomTypeProvider` (and assembly scan) each time workflows were added (#749).

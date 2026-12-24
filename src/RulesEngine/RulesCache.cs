@@ -63,12 +63,28 @@ namespace RulesEngine
             _workflow[workflowName] = (rules, Interlocked.Increment(ref _lastVersion));
         }
 
-        /// <summary>Adds or replaces a compiled workflow.</summary>
+        /// <summary>Adds or replaces a compiled workflow, unless the workflow was updated or removed since it was compiled.</summary>
         /// <param name="compiledRulesKey">The compiled rules key.</param>
         /// <param name="compiledWorkflow">The compiled workflow.</param>
         public void AddOrUpdateCompiledWorkflow(string compiledRulesKey, CompiledWorkflow compiledWorkflow)
         {
+            if (!IsCurrentVersion(compiledWorkflow.WorkflowName, compiledWorkflow.Version))
+            {
+                return;
+            }
             _compiledWorkflows.Set(compiledRulesKey, compiledWorkflow);
+
+            // The workflow may have been updated or removed since the check above. Remove and Clear only delete what is in the
+            // cache at that time. This may delete the entry of a newer version, which is then compiled again.
+            if (!IsCurrentVersion(compiledWorkflow.WorkflowName, compiledWorkflow.Version))
+            {
+                _compiledWorkflows.Remove(compiledRulesKey);
+            }
+        }
+
+        private bool IsCurrentVersion(string workflowName, long version)
+        {
+            return _workflow.TryGetValue(workflowName, out (Workflow rules, long version) current) && current.version == version;
         }
 
         /// <summary>Gets the compiled workflow if it is up to date.</summary>
@@ -80,9 +96,7 @@ namespace RulesEngine
         public bool TryGetCompiledWorkflow(string compiledRulesKey, string workflowName, out CompiledWorkflow compiledWorkflow)
         {
             compiledWorkflow = GetCompiledWorkflow(compiledRulesKey);
-            return compiledWorkflow != null
-                && _workflow.TryGetValue(workflowName, out (Workflow rules, long version) current)
-                && compiledWorkflow.Version == current.version;
+            return compiledWorkflow != null && IsCurrentVersion(workflowName, compiledWorkflow.Version);
         }
 
         /// <summary>Gets the compiled workflow of any version.</summary>

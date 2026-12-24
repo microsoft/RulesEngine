@@ -10,7 +10,6 @@ using System.Linq.Dynamic.Core;
 using System.Linq.Dynamic.Core.CustomTypeProviders;
 using System.Reflection;
 using System.Runtime.CompilerServices;
-using System.Runtime.ExceptionServices;
 
 namespace RulesEngine
 {
@@ -113,29 +112,59 @@ namespace RulesEngine
                 return types;
             }
 
-            // The scan leaves out types that can't be loaded and hides the exceptions. Those types may load later, for example
-            // when a plugin's dependency becomes available, so only a scan without any exception is remembered.
-            var threadId = Environment.CurrentManagedThreadId;
-            var isComplete = true;
-            void OnException(object sender, FirstChanceExceptionEventArgs e)
+            types = FindMarkedTypes(assembly, out var isComplete);
+            // Types that can't be loaded now may load later, for example when a plugin's dependency becomes available, so only
+            // a complete scan is remembered.
+            return isComplete ? MarkedTypesByAssembly.GetValue(assembly, _ => types) : types;
+        }
+
+        // Does the same as FindTypesMarkedWithDynamicLinqTypeAttribute of the base class, which also leaves out types that can't
+        // be loaded but doesn't tell whether there were any.
+        private static Type[] FindMarkedTypes(Assembly assembly, out bool isComplete)
+        {
+            isComplete = true;
+            if (assembly.IsDynamic)
             {
-                // Also called for exceptions on other threads.
-                if (Environment.CurrentManagedThreadId == threadId)
+                return Array.Empty<Type>();
+            }
+#if NETSTANDARD
+            if (assembly.GlobalAssemblyCache)
+            {
+                return Array.Empty<Type>();
+            }
+#endif
+            Type[] types;
+            try
+            {
+                types = assembly.GetTypes();
+            }
+            catch (ReflectionTypeLoadException ex)
+            {
+                types = ex.Types.Where(type => type != null).ToArray();
+                isComplete = false;
+            }
+            catch
+            {
+                types = Array.Empty<Type>();
+                isComplete = false;
+            }
+
+            var markedTypes = new List<Type>();
+            foreach (var type in types)
+            {
+                try
+                {
+                    if (type.IsDefined(typeof(DynamicLinqTypeAttribute), false))
+                    {
+                        markedTypes.Add(type);
+                    }
+                }
+                catch
                 {
                     isComplete = false;
                 }
             }
-
-            AppDomain.CurrentDomain.FirstChanceException += OnException;
-            try
-            {
-                types = FindTypesMarkedWithDynamicLinqTypeAttribute(new[] { assembly });
-            }
-            finally
-            {
-                AppDomain.CurrentDomain.FirstChanceException -= OnException;
-            }
-            return isComplete ? MarkedTypesByAssembly.GetValue(assembly, _ => types) : types;
+            return markedTypes.ToArray();
         }
     }
 }
