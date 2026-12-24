@@ -28,7 +28,7 @@ namespace RulesEngine.ExpressionBuilders
             try
             {
                 var ruleDelegate = _ruleExpressionParser.Compile<bool>(rule.Expression, ruleParams);
-                return Helpers.ToResultTree(_reSettings, rule, null, ruleDelegate);
+                return Helpers.ToResultTree(_reSettings, rule, null, ruleDelegate, hasUniqueInputNames: Helpers.HasUniqueNames(ruleParams));
             }
             catch (Exception ex)
             {

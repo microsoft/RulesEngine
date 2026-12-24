@@ -5,6 +5,7 @@ using RulesEngine.HelperFunctions;
 using System;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq.Expressions;
+using System.Threading;
 
 namespace RulesEngine.Models
 {
@@ -14,6 +15,8 @@ namespace RulesEngine.Models
     [ExcludeFromCodeCoverage]
     public class RuleParameter
     {
+        private ParameterExpression _parameterExpression;
+
         /// <summary>
         /// Initializes a new instance of the <see cref="RuleParameter"/> class. The type of the parameter is the runtime
         /// type of <paramref name="value"/>, or <c>object</c> when it is <c>null</c>.
@@ -51,13 +54,24 @@ namespace RulesEngine.Models
         /// <summary>
         /// Gets the expression parameter that represents this input in compiled expressions.
         /// </summary>
-        public ParameterExpression ParameterExpression { get; private set; }
+        public ParameterExpression ParameterExpression
+        {
+            get
+            {
+                // Created on first use: compiling a rule needs it, but a RuleParameter is also created for every input and
+                // scoped param of every call. Rules that compile in parallel must all get the same instance.
+                if (_parameterExpression == null)
+                {
+                    Interlocked.CompareExchange(ref _parameterExpression, Expression.Parameter(Type, Name), null);
+                }
+                return _parameterExpression;
+            }
+        }
 
         private void Init(string name, Type type)
         {
             Name = name;
             Type = type ?? typeof(object);
-            ParameterExpression = Expression.Parameter(Type, Name);
         }
 
         /// <summary>
@@ -68,7 +82,10 @@ namespace RulesEngine.Models
         /// <returns>The parameter.</returns>
         public static RuleParameter Create(string name, Type type)
         {
-            return new RuleParameter(name, type);
+            var ruleParameter = new RuleParameter(name, type);
+            // Rejects a type that expressions can't use (for example void) here instead of when a rule is compiled.
+            _ = ruleParameter.ParameterExpression;
+            return ruleParameter;
         }
       
         /// <summary>
@@ -83,7 +100,7 @@ namespace RulesEngine.Models
         {
             var typedValue = Utils.GetTypedObject(value);
             var type = typedValue?.GetType() ?? typeof(T);
-            return new RuleParameter(name,type,value);
+            return new RuleParameter(name, type, typedValue);
         }
 
 

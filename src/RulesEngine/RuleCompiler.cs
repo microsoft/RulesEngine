@@ -171,10 +171,11 @@ namespace RulesEngine
                 ruleFuncList.Add(GetDelegateForRule(r, ruleParams));
             }
 
+            var hasUniqueInputNames = Helpers.HasUniqueNames(ruleParams);
             return (paramArray) => {
                 var (isSuccess, resultList) = ApplyOperation(paramArray, ruleFuncList, operation);
                 bool isSuccessFn(object[] p) => isSuccess;
-                var result = Helpers.ToResultTree(_reSettings, parentRule, resultList, isSuccessFn);
+                var result = Helpers.ToResultTree(_reSettings, parentRule, resultList, isSuccessFn, hasUniqueInputNames: hasUniqueInputNames);
                 return result(paramArray);
             };
         }
@@ -239,12 +240,11 @@ namespace RulesEngine
             var paramDelegate = CompileScopedParams(rule.RuleExpressionType,ruleParameters, ruleExpParams);
 
             return (ruleParams) => {
-                var inputs = ruleParams.Select(c => c.Value).ToArray();
-                IEnumerable<RuleParameter> scopedParams;
+                var inputs = Helpers.GetValues(ruleParams);
+                Dictionary<string, object> scopedParams;
                 try
                 {
-                    var scopedParamsDict = paramDelegate(inputs);
-                    scopedParams = scopedParamsDict.Select(c => new RuleParameter(c.Key, c.Value));
+                    scopedParams = paramDelegate(inputs);
                 }
                 catch(Exception ex)
                 {
@@ -253,9 +253,14 @@ namespace RulesEngine
                     return resultFn(ruleParams);
                 }
                
-                var extendedInputs = ruleParams.Concat(scopedParams);
-                var result = ruleFunc(extendedInputs.ToArray());
-                return result;
+                var extendedInputs = new RuleParameter[ruleParams.Length + scopedParams.Count];
+                ruleParams.CopyTo(extendedInputs, 0);
+                var index = ruleParams.Length;
+                foreach (var scopedParam in scopedParams)
+                {
+                    extendedInputs[index++] = new RuleParameter(scopedParam.Key, scopedParam.Value);
+                }
+                return ruleFunc(extendedInputs);
             };
         }
 

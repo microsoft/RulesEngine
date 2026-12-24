@@ -64,6 +64,20 @@ namespace RulesEngine.UnitTest
 
 
         [Fact]
+        public async Task ExecuteAllRulesAsync_RuleWithoutAction_HasAnEmptyActionResult()
+        {
+            var engine = new RulesEngine(GetWorkflowsWithoutActions());
+            var results = await engine.ExecuteAllRulesAsync("NoActionWorkflow", new RuleParameter[0]);
+            Assert.NotEmpty(results);
+            Assert.All(results, result => {
+                Assert.NotNull(result.ActionResult);
+                Assert.Null(result.ActionResult.Output);
+                Assert.Null(result.ActionResult.Exception);
+            });
+        }
+
+
+        [Fact]
         public async Task ExecuteActionWorkflowAsync_SelfReferencingAction_NoFilter_ExecutesSuccessfully()
         {
 

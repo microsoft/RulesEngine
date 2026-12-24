@@ -7,7 +7,17 @@ All notable changes to this project will be documented in this file.
 ### Features
 - New `ReSettings.EnableAssemblyScanning` (default `true`). Set to `false` to opt out of scanning every AppDomain assembly for `[DynamicLinqType]`-marked types during rule expression parsing. When disabled, only the explicitly supplied `CustomTypes` (plus auto-registered input types) are available in expressions, avoiding the scan cost. Preserves existing behavior by default (#749).
 
+### Performance
+- Evaluating compiled rules is faster. Workflows with about 100 rules are about 3 to 4 times faster and allocate about 55% to 75% less memory, or about 1.8 times faster with 40% less memory if you read `Inputs` of every result. Workflows with one rule are about 1.3 to 2 times faster. `RuleResultTree.Inputs` is now built when it is first read instead of for every rule, and `RuleParameter.ParameterExpression` is only created when a rule is compiled.
+- Formatting `ErrorMessage` placeholders serializes each input once per call instead of once per placeholder of every failed rule (100 failed rules with two placeholders each: 1.5 ms to 0.04 ms).
+- `ExpandoObject` and dictionary inputs are converted to typed objects with less reflection, about 1.5 to 2 times faster.
+- Each loaded assembly is scanned for `[DynamicLinqType]` once per process instead of every time a new input type is registered, which saves about 1 ms for every new input shape. Assemblies with types that can't be loaded are still scanned every time, because those types may load later.
+- Simultaneous first calls of a workflow share one compilation instead of each compiling all of its rules. If it throws, the waiting calls compile again and throw their own exception.
+
 ### Fixes
+- A workflow that is updated, or removed and added again, while its previous version is being compiled is no longer ignored. The compiled rules of the previous version were stored as up to date and stayed in use until the next update. The compiled rules of a workflow that is removed while it is being compiled no longer stay in memory either.
+- Calls no longer fail when other calls fill the cache of compiled rules (`CacheConfig.SizeLimit`, 1000 entries by default) at the same time. `ExecuteAllRulesAsync` could throw a `NullReferenceException`, and `ExecuteActionWorkflowAsync` could wrongly report that the workflow "does not contain any rule named" the requested rule.
+- A call runs one version of a workflow. If the workflow was updated during the call, rules of one version could run with the `GlobalParams` of another.
 - `AutoRegisterInputType` no longer replaces `ReSettings.CustomTypes` with a new array on every workflow registration when no new types were discovered. The unconditional reassignment broke the `ReferenceEquals` cache in `RuleExpressionParser`, forcing a fresh `CustomTypeProvider` (and assembly scan) each time workflows were added (#749).
 - Workflows that use `WorkflowsToInject` no longer mutate the cached `Workflow.Rules` in place when they are resolved, which duplicated injected rules and threw "An item with the same key has already been added" on later executions. Circular `WorkflowsToInject` references now throw `InvalidOperationException` instead of overflowing the stack (#755).
 - Compiled-rule cache keys now use the full type name of each input, so inputs such as `List<int>` and `List<string>`, or same-named types in different scopes, no longer share (and break) a cached compiled rule (#756).
