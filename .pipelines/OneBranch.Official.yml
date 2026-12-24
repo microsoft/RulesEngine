@@ -1,0 +1,120 @@
+# OneBranch Official pipeline for RulesEngine: builds, strong-names, Authenticode-signs and packs the library.
+#
+# It produces the signed .nupkg and .snupkg as the pipeline artifact. It does NOT publish to nuget.org: a maintainer
+# downloads the signed package from the artifact and pushes it (see GOVERNANCE.md), so no nuget.org API key is stored here.
+#
+# One-time setup in Azure DevOps (see GOVERNANCE.md):
+#   - Create a pipeline from this file (existing YAML file, GitHub repo microsoft/RulesEngine).
+#   - Add the secret pipeline variable SigningKey: the base64 text of the strong-name key pair (.snk) whose public key
+#     token is 147cfe0bc87241c8.
+# Use OneBranch.NonOfficial.yml to test the setup without the strong-name key.
+
+name: $(Date:yyyyMMdd).$(Rev:r)
+
+trigger: none
+pr: none
+
+variables:
+  - name: CDP_DEFINITION_BUILD_COUNT
+    value: $[counter('', 0)]
+  - name: DOTNET_NOLOGO
+    value: 'true'
+  - name: DOTNET_CLI_TELEMETRY_OPTOUT
+    value: 'true'
+  # The public key token every release must have (the key in signing/RulesEngine-publicKey.snk).
+  - name: ExpectedPublicKeyToken
+    value: 147cfe0bc87241c8
+
+resources:
+  repositories:
+    - repository: templates
+      type: git
+      name: OneBranch.Pipelines/GovernedTemplates
+      ref: refs/heads/main
+
+extends:
+  template: v2/OneBranch.Official.CrossPlat.yml@templates
+  parameters:
+    stages:
+      - stage: build
+        displayName: Build, sign and pack
+        jobs:
+          - job: build_sign_pack
+            displayName: RulesEngine
+            pool:
+              type: windows
+            variables:
+              ob_outputDirectory: '$(Build.SourcesDirectory)/out'
+            steps:
+              - task: UseDotNet@2
+                displayName: Install the .NET SDK from global.json
+                inputs:
+                  packageType: sdk
+                  useGlobalJson: true
+
+              - task: NuGetAuthenticate@1
+                displayName: NuGet authenticate
+
+              - pwsh: dotnet restore src/RulesEngine/RulesEngine.csproj --locked-mode
+                displayName: Restore (lock file enforced)
+
+              # Strong-name (full sign) with the private key, which exists only for the duration of this step.
+              - pwsh: |
+                  if ([string]::IsNullOrWhiteSpace($env:SIGNING_KEY)) {
+                    throw 'Set the secret pipeline variable SigningKey (base64 of the strong-name key pair).'
+                  }
+                  $keyFile = Join-Path $env:AGENT_TEMPDIRECTORY 'signKey.snk'
+                  [IO.File]::WriteAllBytes($keyFile, [Convert]::FromBase64String($env:SIGNING_KEY))
+                  try {
+                    dotnet build src/RulesEngine/RulesEngine.csproj --configuration Release --no-restore `
+                      -p:ContinuousIntegrationBuild=true -p:DelaySign=false "-p:AssemblyOriginatorKeyFile=$keyFile"
+                    if ($LASTEXITCODE -ne 0) { throw 'The build failed.' }
+                  }
+                  finally {
+                    Remove-Item $keyFile -Force -ErrorAction SilentlyContinue
+                  }
+                displayName: Build and strong-name sign
+                env:
+                  SIGNING_KEY: $(SigningKey)
+
+              - pwsh: |
+                  $dlls = Get-ChildItem src/RulesEngine/bin/Release -Recurse -Filter RulesEngine.dll
+                  if (-not $dlls) { throw 'No RulesEngine.dll found.' }
+                  foreach ($dll in $dlls) {
+                    $token = ([Reflection.AssemblyName]::GetAssemblyName($dll.FullName).GetPublicKeyToken() | ForEach-Object { $_.ToString('x2') }) -join ''
+                    Write-Host ("{0,-16} strong-name token {1}" -f $dll.Directory.Name, $token)
+                    if ($token -ne $env:EXPECTED_TOKEN) { throw "Wrong strong-name key: expected $($env:EXPECTED_TOKEN) but got $token." }
+                  }
+                displayName: Check the strong-name key
+                env:
+                  EXPECTED_TOKEN: $(ExpectedPublicKeyToken)
+
+              # Sign the assemblies BEFORE packing so the signed DLLs end up inside the package.
+              # Strong-name first, Authenticode second: strong-naming after Authenticode would invalidate it.
+              - task: onebranch.pipeline.signing@1
+                displayName: Authenticode-sign RulesEngine.dll
+                inputs:
+                  command: sign
+                  signing_profile: external_distribution
+                  files_to_sign: '**/RulesEngine.dll'
+                  search_root: '$(Build.SourcesDirectory)/src/RulesEngine/bin/Release'
+
+              - pwsh: |
+                  $dlls = Get-ChildItem src/RulesEngine/bin/Release -Recurse -Filter RulesEngine.dll
+                  foreach ($dll in $dlls) {
+                    $sig = Get-AuthenticodeSignature $dll.FullName
+                    Write-Host ("{0,-16} {1,-12} {2}" -f $dll.Directory.Name, $sig.Status, $sig.SignerCertificate.Subject)
+                    if ($sig.Status -ne 'Valid') { throw "$($dll.FullName) does not have a valid Authenticode signature." }
+                  }
+                displayName: Check that every target framework is signed
+
+              - pwsh: dotnet pack src/RulesEngine/RulesEngine.csproj --configuration Release --no-build -p:ContinuousIntegrationBuild=true --output "$(ob_outputDirectory)/nupkgs"
+                displayName: Pack
+
+              - task: onebranch.pipeline.signing@1
+                displayName: Sign the NuGet packages
+                inputs:
+                  command: sign
+                  signing_profile: external_distribution
+                  files_to_sign: '**/*.nupkg;**/*.snupkg'
+                  search_root: '$(ob_outputDirectory)/nupkgs'
