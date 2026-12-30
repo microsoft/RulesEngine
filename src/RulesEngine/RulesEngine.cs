@@ -182,14 +182,18 @@ namespace RulesEngine
         }
 
         /// <inheritdoc />
-        public async ValueTask<ActionRuleResult> ExecuteActionWorkflowAsync(string workflowName, string ruleName, RuleParameter[] ruleParameters)
+        public ValueTask<ActionRuleResult> ExecuteActionWorkflowAsync(string workflowName, string ruleName, RuleParameter[] ruleParameters)
+            => ExecuteActionWorkflowInternalAsync(workflowName, ruleName, ruleParameters, allowAutoRegisterInputTypes: true);
+
+        internal async ValueTask<ActionRuleResult> ExecuteActionWorkflowInternalAsync(
+            string workflowName, string ruleName, RuleParameter[] ruleParameters, bool allowAutoRegisterInputTypes)
         {
             // Sort to match the cache-key convention used by ExecuteAllRulesAsync.
             var sortedArr = SortByName(ruleParameters);
 
             // Compile the whole workflow once and reuse — was previously recompiled every call,
             // which was the hot path the reporter of #471 saw.
-            var compiledWorkflow = RegisterRule(workflowName, sortedArr);
+            var compiledWorkflow = RegisterRule(workflowName, sortedArr, allowAutoRegisterInputTypes);
             if (compiledWorkflow == null)
             {
                 throw new ArgumentException($"Rule config file is not present for the {workflowName} workflow");
@@ -390,7 +394,7 @@ namespace RulesEngine
         {
             List<RuleResultTree> result;
 
-            var compiledWorkflow = RegisterRule(workflowName, ruleParams);
+            var compiledWorkflow = RegisterRule(workflowName, ruleParams, allowAutoRegisterInputTypes: true);
             if (compiledWorkflow != null)
             {
                 result = ExecuteAllRuleByWorkflow(compiledWorkflow, ruleParams, cancellationToken);
@@ -408,14 +412,15 @@ namespace RulesEngine
         /// </summary>
         /// <param name="workflowName">workflow name</param>
         /// <param name="ruleParams">The rule parameters.</param>
+        /// <param name="allowAutoRegisterInputTypes">Whether the inputs were supplied by the host.</param>
         /// <returns>The compiled workflow, or <c>null</c> if the workflow does not exist. Use this object for the whole call
         /// instead of reading the cache again, because other calls can evict or replace the entry at any time.</returns>
-        private CompiledWorkflow RegisterRule(string workflowName, RuleParameter[] ruleParams)
+        private CompiledWorkflow RegisterRule(string workflowName, RuleParameter[] ruleParams, bool allowAutoRegisterInputTypes)
         {
-            var compiledRulesKey = GetCompiledRulesKey(workflowName, ruleParams);
+            var compiledRulesKey = GetCompiledRulesKey(workflowName, ruleParams, allowAutoRegisterInputTypes);
             return _rulesCache.TryGetCompiledWorkflow(compiledRulesKey, workflowName, out var compiledWorkflow)
                 ? compiledWorkflow
-                : CompileOnce(workflowName, compiledRulesKey, ruleParams);
+                : CompileOnce(workflowName, compiledRulesKey, ruleParams, allowAutoRegisterInputTypes);
         }
 
         /// <summary>
@@ -423,7 +428,7 @@ namespace RulesEngine
         /// same rules at the same time, typically right after start-up, share one compilation.
         /// </summary>
         /// <remarks>Separate from <see cref="RegisterRule"/> because the lambda would cost every call an allocation.</remarks>
-        private CompiledWorkflow CompileOnce(string workflowName, string compiledRulesKey, RuleParameter[] ruleParams)
+        private CompiledWorkflow CompileOnce(string workflowName, string compiledRulesKey, RuleParameter[] ruleParams, bool allowAutoRegisterInputTypes)
         {
             var workflow = _rulesCache.GetWorkflow(workflowName, out var workflowVersion);
             if (workflow == null)
@@ -435,7 +440,7 @@ namespace RulesEngine
                 // Another call may have finished compiling since this one looked in the cache.
                 if (!_rulesCache.TryGetCompiledWorkflow(compiledRulesKey, workflowName, out var compiledWorkflow))
                 {
-                    compiledWorkflow = CompileWorkflow(workflow, workflowName, workflowVersion, ruleParams);
+                    compiledWorkflow = CompileWorkflow(workflow, workflowName, workflowVersion, ruleParams, allowAutoRegisterInputTypes);
                     _rulesCache.AddOrUpdateCompiledWorkflow(compiledRulesKey, compiledWorkflow);
                 }
                 return compiledWorkflow;
@@ -464,10 +469,10 @@ namespace RulesEngine
             }
         }
 
-        private CompiledWorkflow CompileWorkflow(Workflow workflow, string workflowName, long workflowVersion, RuleParameter[] ruleParams)
+        private CompiledWorkflow CompileWorkflow(Workflow workflow, string workflowName, long workflowVersion, RuleParameter[] ruleParams, bool allowAutoRegisterInputTypes)
         {
             var compiledRules = new Dictionary<string, (Rule rule, RuleFunc<RuleResultTree> evaluate)>();
-            if (_reSettings.AutoRegisterInputType)
+            if (allowAutoRegisterInputTypes && _reSettings.AutoRegisterInputType)
             {
                 var collector = new HashSet<Type>(_reSettings.CustomTypes.Safe());
                 var originalCount = collector.Count;
@@ -631,11 +636,12 @@ namespace RulesEngine
             return result;
         }
 
-        private string GetCompiledRulesKey(string workflowName, RuleParameter[] ruleParams)
+        private string GetCompiledRulesKey(string workflowName, RuleParameter[] ruleParams, bool allowAutoRegisterInputTypes)
         {
             var ruleParamsKey = string.Join("-", ruleParams.Select(c => $"{c.Name}_{c.Type?.FullName ?? c.Type?.Name}"));
-            var key = $"{workflowName}-" + ruleParamsKey;
-            return key;
+            // A rule-triggered compile must not prevent a later host call from registering its own input types.
+            var registrationMode = _reSettings.AutoRegisterInputType && allowAutoRegisterInputTypes ? "host:" : "no-registration:";
+            return $"{registrationMode}{workflowName}-{ruleParamsKey}";
         }
 
         private IDictionary<string, Func<ActionBase>> GetDefaultActionRegistry()
