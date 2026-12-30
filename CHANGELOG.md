@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [6.1.0]
+
 ### Features
 - New `ReSettings.EnableAssemblyScanning` (default `true`). Set to `false` to opt out of scanning every AppDomain assembly for `[DynamicLinqType]`-marked types during rule expression parsing. When disabled, only the explicitly supplied `CustomTypes` (plus auto-registered input types) are available in expressions, avoiding the scan cost. Preserves existing behavior by default (#749).
 
@@ -15,6 +17,7 @@ All notable changes to this project will be documented in this file.
 - `RemoveWorkflow` no longer evicts compiled rules of other workflows whose name starts with the removed name (for example removing `A` while `A-B` exists), and a workflow update that removes or breaks its `GlobalParams` no longer keeps running the previous version's compiled globals (#758).
 - Nested rule `Operator` values are parsed case-insensitively at compile time, matching the validator, so `and`, `andalso`, `or` and `orelse` evaluate their child rules (#759).
 - The `EvaluateRule` action no longer fails when the target workflow declares `GlobalParams`. Forwarded values with the same name as one of the target workflow's own global parameters are dropped, because the target recomputes them (#626, #760).
+- Improved rule expression validation and type registration in nested rule evaluations (#804).
 
 ## [6.0.1]
 
