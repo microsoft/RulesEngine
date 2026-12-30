@@ -65,6 +65,21 @@ namespace RulesEngine.UnitTest
         }
 
         [Fact]
+        public async Task WorkflowsToInject_RemovedAfterCompiling_ThrowsOnTheNextCall()
+        {
+            var engine = new RulesEngine(new[] {
+                new Workflow { WorkflowName = "Injected", Rules = new[] { new Rule { RuleName = "R1", Expression = "true" } } },
+                new Workflow { WorkflowName = "Wf", WorkflowsToInject = new[] { "Injected" }, Rules = new[] { new Rule { RuleName = "R2", Expression = "true" } } }
+            });
+            Assert.Equal(2, (await engine.ExecuteAllRulesAsync("Wf", 1)).Count);
+
+            engine.RemoveWorkflow("Injected");
+
+            var exception = await Assert.ThrowsAsync<Exception>(async () => await engine.ExecuteAllRulesAsync("Wf", 1));
+            Assert.Equal("Could not find injected Workflow: Injected", exception.Message);
+        }
+
+        [Fact]
         public async Task WorkflowsToInject_CircularReference_ThrowsInvalidOperationExceptionInsteadOfStackOverflow()
         {
             var wfA = new Workflow

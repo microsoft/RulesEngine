@@ -7,6 +7,8 @@ using System.Collections.Generic;
 using System.Dynamic;
 using System.Linq;
 using System.Linq.Dynamic.Core;
+using System.Reflection;
+using System.Runtime.CompilerServices;
 
 namespace RulesEngine.HelperFunctions
 {
@@ -16,6 +18,9 @@ namespace RulesEngine.HelperFunctions
     /// </summary>
     public static class Utils
     {
+        private static readonly ConditionalWeakTable<Type, Dictionary<string, PropertyInfo>> PropertiesByType
+            = new ConditionalWeakTable<Type, Dictionary<string, PropertyInfo>>();
+
         /// <summary>
         /// Converts an input to a typed object. An <c>ExpandoObject</c> or <c>IDictionary&lt;string, object&gt;</c> becomes an
         /// instance of a generated class with one property per key; any other value is returned unchanged.
@@ -138,12 +143,12 @@ namespace RulesEngine.HelperFunctions
             {
                 var merged = MergeDictionaries(list.OfType<IDictionary<string, object>>());
                 var internalType = CreateAbstractClassTypeFromDictionary(merged);
-                return new List<object>().Cast(internalType).ToList(internalType).GetType();
+                return typeof(List<>).MakeGenericType(internalType);
             }
 
             // Non-schema-like element: fall back to first-element type as before.
             var legacyType = CreateAbstractClassType(firstElement);
-            return new List<object>().Cast(legacyType).ToList(legacyType).GetType();
+            return typeof(List<>).MakeGenericType(legacyType);
         }
 
         // Unions schemas from any number of dict-like inputs. Used both to merge sibling
@@ -194,7 +199,7 @@ namespace RulesEngine.HelperFunctions
             }
             var obj = Activator.CreateInstance(type);
 
-            var typeProps = type.GetProperties().ToDictionary(c => c.Name);
+            var typeProps = GetPropertiesByName(type);
 
             foreach (var expando in expandoObject)
             {
@@ -211,7 +216,7 @@ namespace RulesEngine.HelperFunctions
                     else if (expando.Value is IList temp)
                     {
                         var internalType = propInfo.PropertyType.GenericTypeArguments.FirstOrDefault() ?? typeof(object);
-                        var newList = new List<object>().Cast(internalType).ToList(internalType);
+                        var newList = CreateList(internalType);
                         foreach (var t in temp)
                         {
                             var child = CreateObject(internalType, t);
@@ -239,18 +244,15 @@ namespace RulesEngine.HelperFunctions
             return obj;
         }
 
-        private static IEnumerable Cast(this IEnumerable self, Type innerType)
+        // The properties of a type by name. Weak keys, so that types from an unloadable assembly are not kept alive.
+        private static Dictionary<string, PropertyInfo> GetPropertiesByName(Type type)
         {
-            var methodInfo = typeof(Enumerable).GetMethod("Cast");
-            var genericMethod = methodInfo.MakeGenericMethod(innerType);
-            return genericMethod.Invoke(null, new[] { self }) as IEnumerable;
+            return PropertiesByType.GetValue(type, t => t.GetProperties().ToDictionary(c => c.Name));
         }
 
-        private static IList ToList(this IEnumerable self, Type innerType)
+        private static IList CreateList(Type elementType)
         {
-            var methodInfo = typeof(Enumerable).GetMethod("ToList");
-            var genericMethod = methodInfo.MakeGenericMethod(innerType);
-            return genericMethod.Invoke(null, new[] { self }) as IList;
+            return (IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(elementType));
         }
 
         private static Type CreateAbstractClassTypeFromDictionary(IDictionary<string, object> dictionary)
@@ -285,7 +287,7 @@ namespace RulesEngine.HelperFunctions
         private static object CreateObjectFromDictionary(Type type, IDictionary<string, object> dictionary)
         {
             var obj = Activator.CreateInstance(type);
-            var typeProps = type.GetProperties().ToDictionary(c => c.Name);
+            var typeProps = GetPropertiesByName(type);
 
             foreach (var kvp in dictionary)
             {
@@ -305,7 +307,7 @@ namespace RulesEngine.HelperFunctions
                     else if (kvp.Value is IList temp)
                     {
                         var internalType = propInfo.PropertyType.GenericTypeArguments.FirstOrDefault() ?? typeof(object);
-                        var newList = new List<object>().Cast(internalType).ToList(internalType);
+                        var newList = CreateList(internalType);
                         foreach (var t in temp)
                         {
                             var child = t is IDictionary<string, object> d
