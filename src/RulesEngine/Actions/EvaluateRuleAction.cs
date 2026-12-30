@@ -57,7 +57,8 @@ namespace RulesEngine.Actions
                 }
             }
    
-            var ruleResult = await _ruleEngine.ExecuteActionWorkflowAsync(workflowName, ruleName, filteredRuleParameters.ToArray());
+            var ruleResult = await _ruleEngine.ExecuteActionWorkflowInternalAsync(
+                workflowName, ruleName, filteredRuleParameters.ToArray(), allowAutoRegisterInputTypes: false);
             return ruleResult;
         }
     }

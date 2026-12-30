@@ -114,7 +114,8 @@ namespace RulesEngine.ExpressionBuilders
             // Instead of immediately returning default values, allow for expression parsing to handle dynamic evaluation.
             try
             {
-                return new ExpressionParser(parameters, expression, Array.Empty<object>(), config).Parse(returnType);
+                var parsed = new ExpressionParser(parameters, expression, Array.Empty<object>(), config).Parse(returnType);
+                return ObjectMethodValidator.Instance.Visit(parsed);
             }
             catch (ParseException)
             {
@@ -127,6 +128,21 @@ namespace RulesEngine.ExpressionBuilders
             catch (Exception)
             {
                 throw;
+            }
+        }
+
+        private sealed class ObjectMethodValidator : ExpressionVisitor
+        {
+            internal static readonly ObjectMethodValidator Instance = new ObjectMethodValidator();
+
+            protected override Expression VisitMethodCall(MethodCallExpression node)
+            {
+                if (node.Method.DeclaringType == typeof(object) && node.Method.Name == nameof(object.GetType))
+                {
+                    throw new ParseException("Method 'GetType' on type 'Object' is not accessible.", 0);
+                }
+
+                return base.VisitMethodCall(node);
             }
         }
 
