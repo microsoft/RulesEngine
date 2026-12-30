@@ -1,0 +1,84 @@
+# OneBranch NonOfficial pipeline for RulesEngine.
+#
+# Use it to test the build, the Microsoft Authenticode signing and the package signing without publishing anything.
+# NonOfficial builds are signed with test certificates by OneBranch, so the output is not trusted for release.
+# The release pipeline is OneBranch.Official.yml.
+
+name: $(Date:yyyyMMdd).$(Rev:r)
+
+trigger: none
+pr: none
+
+variables:
+  - name: CDP_DEFINITION_BUILD_COUNT
+    value: $[counter('', 0)]
+  - name: DOTNET_NOLOGO
+    value: 'true'
+  - name: DOTNET_CLI_TELEMETRY_OPTOUT
+    value: 'true'
+
+resources:
+  repositories:
+    - repository: templates
+      type: git
+      name: OneBranch.Pipelines/GovernedTemplates
+      ref: refs/heads/main
+
+extends:
+  template: v2/OneBranch.NonOfficial.CrossPlat.yml@templates
+  parameters:
+    stages:
+      - stage: build
+        displayName: Build, sign and pack
+        jobs:
+          - job: build_sign_pack
+            displayName: RulesEngine
+            pool:
+              type: windows
+            variables:
+              ob_outputDirectory: '$(Build.SourcesDirectory)/out'
+            steps:
+              - task: UseDotNet@2
+                displayName: Install the .NET SDK from global.json
+                inputs:
+                  packageType: sdk
+                  useGlobalJson: true
+
+              - task: NuGetAuthenticate@1
+                displayName: NuGet authenticate
+
+              - pwsh: dotnet restore src/RulesEngine/RulesEngine.csproj --locked-mode
+                displayName: Restore (lock file enforced)
+
+              - pwsh: dotnet build src/RulesEngine/RulesEngine.csproj --configuration Release --no-restore -p:ContinuousIntegrationBuild=true
+                displayName: Build (delay-signed assembly)
+
+              # Sign the assemblies BEFORE packing so the signed DLLs end up inside the package.
+              - task: onebranch.pipeline.signing@1
+                displayName: Authenticode-sign RulesEngine.dll
+                inputs:
+                  command: sign
+                  signing_profile: external_distribution
+                  files_to_sign: '**/RulesEngine.dll'
+                  search_root: '$(Build.SourcesDirectory)/src/RulesEngine/bin/Release'
+
+              - pwsh: |
+                  $dlls = Get-ChildItem src/RulesEngine/bin/Release -Recurse -Filter RulesEngine.dll
+                  if (-not $dlls) { throw 'No RulesEngine.dll found.' }
+                  foreach ($dll in $dlls) {
+                    $sig = Get-AuthenticodeSignature $dll.FullName
+                    Write-Host ("{0,-16} {1,-12} {2}" -f $dll.Directory.Name, $sig.Status, $sig.SignerCertificate.Subject)
+                    if ($sig.Status -eq 'NotSigned') { throw "$($dll.FullName) is not signed." }
+                  }
+                displayName: Check that every target framework is signed
+
+              - pwsh: dotnet pack src/RulesEngine/RulesEngine.csproj --configuration Release --no-build -p:ContinuousIntegrationBuild=true --output "$(ob_outputDirectory)/nupkgs"
+                displayName: Pack
+
+              - task: onebranch.pipeline.signing@1
+                displayName: Sign the NuGet packages
+                inputs:
+                  command: sign
+                  signing_profile: external_distribution
+                  files_to_sign: '**/*.nupkg;**/*.snupkg'
+                  search_root: '$(ob_outputDirectory)/nupkgs'
