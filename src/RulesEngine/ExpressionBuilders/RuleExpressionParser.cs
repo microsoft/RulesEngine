@@ -92,8 +92,9 @@ namespace RulesEngine.ExpressionBuilders
             _methodInfo.Add("dict_add", dict_add);
         }
 
-        private ParsingConfig _cachedParsingConfig;
-        private Type[] _cachedParsingConfigCustomTypes;
+        // The config and the CustomTypes it was built from. Kept in one object because the parser is used by several
+        // threads: with two fields, one thread could pair the new types with the config of the old ones.
+        private Tuple<Type[], ParsingConfig> _cachedParsingConfig;
 
         private ParsingConfig GetParsingConfig()
         {
@@ -103,17 +104,16 @@ namespace RulesEngine.ExpressionBuilders
             // until ReSettings.CustomTypes is swapped (AutoRegisterInputType does this
             // on workflow registration).
             var customTypes = _reSettings.CustomTypes;
-            var config = _cachedParsingConfig;
-            if (config == null || !ReferenceEquals(_cachedParsingConfigCustomTypes, customTypes))
+            var cached = _cachedParsingConfig;
+            if (cached == null || !ReferenceEquals(cached.Item1, customTypes))
             {
-                config = new ParsingConfig {
+                cached = Tuple.Create(customTypes, new ParsingConfig {
                     CustomTypeProvider = new CustomTypeProvider(customTypes, _reSettings.EnableAssemblyScanning),
                     IsCaseSensitive = _reSettings.IsExpressionCaseSensitive
-                };
-                _cachedParsingConfigCustomTypes = customTypes;
-                _cachedParsingConfig = config;
+                });
+                _cachedParsingConfig = cached;
             }
-            return config;
+            return cached.Item2;
         }
 
         /// <summary>

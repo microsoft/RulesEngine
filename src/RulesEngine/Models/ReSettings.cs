@@ -41,10 +41,13 @@ namespace RulesEngine.Models
         }
 
 
+        // Volatile, because the engine reads it without a lock while another call may be replacing the array.
+        private volatile Type[] _customTypes;
+
         /// <summary>
         /// Get/Set the custom types to be used in Rule expressions
         /// </summary>
-        public Type[] CustomTypes { get; set; }
+        public Type[] CustomTypes { get => _customTypes; set => _customTypes = value; }
 
         /// <summary>
         /// Get/Set the custom actions that can be used in the Rules

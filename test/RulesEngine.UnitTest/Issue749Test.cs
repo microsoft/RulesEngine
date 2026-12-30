@@ -7,6 +7,7 @@ using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Linq.Dynamic.Core.CustomTypeProviders;
+using System.Reflection;
 using System.Threading.Tasks;
 using Xunit;
 
@@ -23,6 +24,28 @@ namespace RulesEngine.UnitTest
     [ExcludeFromCodeCoverage]
     public class Issue749Test
     {
+        public class Input<T>
+        {
+            public bool IsValid() => true;
+        }
+
+        /// <summary>
+        /// A custom type that counts how often a <see cref="CustomTypeProvider"/> is built, because every new provider
+        /// asks its types for their interfaces.
+        /// </summary>
+        private class ProviderCounter : TypeDelegator
+        {
+            public ProviderCounter() : base(typeof(object)) { }
+
+            public int Count { get; private set; }
+
+            public override Type[] GetInterfaces()
+            {
+                Count++;
+                return base.GetInterfaces();
+            }
+        }
+
         [Fact]
         public void CustomTypeProvider_ScanningEnabled_IncludesDynamicLinqTypeMarkedType()
         {
@@ -126,5 +149,42 @@ namespace RulesEngine.UnitTest
 
             Assert.True(result[0].IsSuccess);
         }
+
+        [Fact]
+        public async Task AutoRegisterInputType_NoNewInputType_KeepsCustomTypeProvider()
+        {
+            var providers = new ProviderCounter();
+            var engine = new RulesEngine(new[] { CreateWorkflow("input1 > 1") }, new ReSettings {
+                EnableAssemblyScanning = false,
+                CustomTypes = new Type[] { providers }
+            });
+            await engine.ExecuteAllRulesAsync("wf", 5);
+            var providersAfterFirstCall = providers.Count;
+
+            // A different expression, because the parser caches compiled expressions.
+            engine.AddOrUpdateWorkflow(CreateWorkflow("input1 > 2"));
+            var result = await engine.ExecuteAllRulesAsync("wf", 5);
+
+            Assert.True(result[0].IsSuccess);
+            Assert.NotEqual(0, providersAfterFirstCall);
+            Assert.Equal(providersAfterFirstCall, providers.Count);
+        }
+
+        [Fact]
+        public async Task AutoRegisterInputType_RegisteredAndNewInputType_RegistersNewType()
+        {
+            var engine = new RulesEngine(new[] { CreateWorkflow("input1.IsValid()") }, new ReSettings { EnableAssemblyScanning = false });
+            await engine.ExecuteAllRulesAsync("wf", new Input<int>());
+
+            engine.AddOrUpdateWorkflow(CreateWorkflow("input1.IsValid() && input2.IsValid()"));
+            var result = await engine.ExecuteAllRulesAsync("wf", new Input<int>(), new Input<string>());
+
+            Assert.True(result[0].IsSuccess, result[0].ExceptionMessage);
+        }
+
+        private static Workflow CreateWorkflow(string expression) => new Workflow {
+            WorkflowName = "wf",
+            Rules = new[] { new Rule { RuleName = "R", Expression = expression } }
+        };
     }
 }
