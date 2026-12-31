@@ -7,7 +7,10 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
+using System.Linq.Dynamic.Core.Exceptions;
 using System.Linq.Expressions;
+using System.Reflection;
+using System.Runtime.ExceptionServices;
 using System.Threading.Tasks;
 using Xunit;
 
@@ -234,9 +237,13 @@ namespace RulesEngine.UnitTest
             Assert.Same(compileScopedParam("CacheKeyUnknown.Text(input1)"), compileScopedParam("CacheKeyUnknown.Text(input1)"));
             Assert.Same(Compile(), Compile());
 
-            // The expression is tried again with the new types, but only once.
+            // The expression is tried again with the new types, but only once. If it still cannot be parsed, the cache entry stays.
+            var beforeTypesChanged = Compile();
             settings.CustomTypes = CustomTypes;
-            Assert.Same(Compile(), Compile());
+            Assert.Equal(1, CountParseExceptions(() => {
+                Assert.Same(beforeTypesChanged, Compile());
+                Assert.Same(beforeTypesChanged, Compile());
+            }));
         }
 
         [Fact]
@@ -340,6 +347,70 @@ namespace RulesEngine.UnitTest
             Assert.Same(parser.Compile<int>("CacheKeyLimits.Max(input1)", ruleParams), parser.Compile<int>("CacheKeyLimits.Max(input1)", ruleParams));
         }
 
+        [Fact]
+        public void Compile_CustomTypesSwappedMeanwhile_DoesNotCacheDelegateForOtherTypes()
+        {
+            var original = new[] { typeof(CacheKeyScopeA.CacheKeyLimits) };
+            var settings = new ReSettings { CustomTypes = original };
+            var parser = new RuleExpressionParser(settings);
+            var ruleParams = new[] { RuleParameter.Create("input1", 30) };
+            // The cache key reads the full name of the input type, and that swaps the types before the expression is parsed.
+            var swapped = false;
+            typeof(RuleParameter).GetProperty(nameof(RuleParameter.Type)).SetValue(ruleParams[0], new CacheKeyCallbackType(typeof(int), () => {
+                if (!swapped)
+                {
+                    swapped = true;
+                    settings.CustomTypes = new[] { typeof(CacheKeyScopeB.CacheKeyLimits) };
+                }
+            }));
+
+            parser.Evaluate<int>("CacheKeyLimits.Max(input1)", ruleParams);
+            Assert.True(swapped);
+            settings.CustomTypes = original;
+
+            Assert.Equal(1, parser.Evaluate<int>("CacheKeyLimits.Max(input1)", ruleParams));
+        }
+
+        [Fact]
+        public void Compile_CustomTypesArrayChangedAndCopied_DoesNotReuseDelegate()
+        {
+            var settings = new ReSettings { CustomTypes = new[] { typeof(CacheKeyScopeA.CacheKeyLimits) } };
+            var parser = new RuleExpressionParser(settings);
+            var ruleParams = new[] { RuleParameter.Create("input1", 30) };
+
+            Assert.Equal(1, parser.Evaluate<int>("CacheKeyLimits.Max(input1)", ruleParams));
+
+            settings.CustomTypes[0] = typeof(CacheKeyScopeB.CacheKeyLimits);
+            settings.CustomTypes = settings.CustomTypes.ToArray();
+
+            Assert.Equal(2, parser.Evaluate<int>("CacheKeyLimits.Max(input1)", ruleParams));
+        }
+
+        // Counts the parse errors of this thread, because other tests run at the same time.
+        private static int CountParseExceptions(Action action)
+        {
+            var count = 0;
+            var thread = Environment.CurrentManagedThreadId;
+            void OnException(object sender, FirstChanceExceptionEventArgs e)
+            {
+                if (e.Exception is ParseException && Environment.CurrentManagedThreadId == thread)
+                {
+                    count++;
+                }
+            }
+
+            AppDomain.CurrentDomain.FirstChanceException += OnException;
+            try
+            {
+                action();
+            }
+            finally
+            {
+                AppDomain.CurrentDomain.FirstChanceException -= OnException;
+            }
+            return count;
+        }
+
         // Without scoped params, the rule reads the workflow's global param `value`.
         private static Rule CreateRule(string name, string expectedValue, string valueExpression = null)
         {
@@ -387,6 +458,26 @@ namespace RulesEngine.UnitTest
                 Assert.True(string.IsNullOrEmpty(result.ExceptionMessage), result.ExceptionMessage);
                 Assert.True(result.IsSuccess, $"Rule `{result.Rule.RuleName}` got the wrong value.");
             });
+        }
+    }
+
+    // Runs a callback whenever its full name is read.
+    public class CacheKeyCallbackType : TypeDelegator
+    {
+        private readonly Action _callback;
+
+        public CacheKeyCallbackType(Type type, Action callback) : base(type)
+        {
+            _callback = callback;
+        }
+
+        public override string FullName
+        {
+            get
+            {
+                _callback();
+                return base.FullName;
+            }
         }
     }
 

@@ -13,7 +13,6 @@ using System.Linq.Dynamic.Core.Parser;
 using System.Linq.Expressions;
 using System.Reflection;
 using System.Text.RegularExpressions;
-using System.Threading;
 
 namespace RulesEngine.ExpressionBuilders
 {
@@ -27,9 +26,8 @@ namespace RulesEngine.ExpressionBuilders
         private readonly ReSettings _reSettings;
         private readonly IDictionary<string, MethodInfo> _methodInfo;
         private readonly MemCache<CompiledExpressionKey> _compiledDelegateCache;
-        // The CustomTypes last seen and their version. Kept in one object so that both are replaced together.
-        private Tuple<Type[], int> _customTypesVersion;
-        private int _lastCustomTypesVersion;
+        private readonly object _parserTypesLock = new object();
+        private volatile ParserTypes _parserTypes;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="RuleExpressionParser"/> class.
@@ -45,29 +43,7 @@ namespace RulesEngine.ExpressionBuilders
             if (cacheConfig.SizeLimit > 0)
             {
                 _compiledDelegateCache = new MemCache<CompiledExpressionKey>(cacheConfig);
-                _customTypesVersion = Tuple.Create(_reSettings.CustomTypes, _lastCustomTypesVersion);
             }
-        }
-
-        /// <summary>
-        /// Gets a number that identifies the current <see cref="ReSettings.CustomTypes"/> in cache keys. It goes up when a
-        /// type is removed or replaced, because the same expression text can then mean something else. It stays the same
-        /// when types are only added (AutoRegisterInputType does this on workflow registration), so that expressions keep
-        /// their delegate and their meaning. The other settings are not part of the keys: the cache belongs to this instance.
-        /// </summary>
-        private int GetCustomTypesVersion()
-        {
-            var customTypes = _reSettings.CustomTypes;
-            var current = _customTypesVersion;
-            if (ReferenceEquals(current.Item1, customTypes))
-            {
-                return current.Item2;
-            }
-
-            var hasAllPreviousTypes = new HashSet<Type>(customTypes ?? Type.EmptyTypes).IsSupersetOf(current.Item1 ?? Type.EmptyTypes);
-            var version = hasAllPreviousTypes ? current.Item2 : Interlocked.Increment(ref _lastCustomTypesVersion);
-            _customTypesVersion = Tuple.Create(customTypes, version);
-            return version;
         }
 
         private void PopulateMethodInfo()
@@ -76,28 +52,73 @@ namespace RulesEngine.ExpressionBuilders
             _methodInfo.Add("dict_add", dict_add);
         }
 
-        private ParsingConfig _cachedParsingConfig;
-        private Type[] _cachedParsingConfigCustomTypes;
+        /// <summary>
+        /// One state of <see cref="ReSettings.CustomTypes"/> and what the parser derives from it. A compilation uses the same
+        /// instance for the cache key and for parsing, so that a delegate is never cached for other types than its own.
+        /// </summary>
+        private sealed class ParserTypes
+        {
+            public ParserTypes(Type[] customTypes, HashSet<Type> types, int version, ParsingConfig config)
+            {
+                CustomTypes = customTypes;
+                Types = types;
+                Version = version;
+                Config = config;
+            }
 
-        private ParsingConfig GetParsingConfig()
+            /// <summary>The array of the settings. Only for checking whether it is still the same one.</summary>
+            public Type[] CustomTypes { get; }
+
+            /// <summary>The types that were in the array. A copy, because the owner of the array can change it.</summary>
+            public HashSet<Type> Types { get; }
+
+            /// <summary>
+            /// Identifies the types in cache keys. It goes up when a type is removed or replaced, because the same expression
+            /// text can then mean something else. It stays the same when types are only added (AutoRegisterInputType does this
+            /// on workflow registration), so that expressions keep their delegate and their meaning. The other settings are not
+            /// part of the keys: the cache belongs to one parser.
+            /// </summary>
+            public int Version { get; }
+
+            public ParsingConfig Config { get; }
+        }
+
+        private ParserTypes GetParserTypes()
         {
             // Building a CustomTypeProvider is expensive: System.Linq.Dynamic.Core's
             // DefaultDynamicLinqCustomTypeProvider scans all AppDomain assemblies for
             // [DynamicLinqType] and only caches per provider instance. Reuse one config
             // until ReSettings.CustomTypes is swapped (AutoRegisterInputType does this
             // on workflow registration).
-            var customTypes = _reSettings.CustomTypes;
-            var config = _cachedParsingConfig;
-            if (config == null || !ReferenceEquals(_cachedParsingConfigCustomTypes, customTypes))
+            var current = _parserTypes;
+            if (current != null && ReferenceEquals(current.CustomTypes, _reSettings.CustomTypes))
             {
-                config = new ParsingConfig {
-                    CustomTypeProvider = new CustomTypeProvider(customTypes, _reSettings.EnableAssemblyScanning),
+                return current;
+            }
+
+            lock (_parserTypesLock)
+            {
+                // Read again, so that a thread that had to wait does not bring back older types.
+                var customTypes = _reSettings.CustomTypes;
+                current = _parserTypes;
+                if (current != null && ReferenceEquals(current.CustomTypes, customTypes))
+                {
+                    return current;
+                }
+
+                var types = new HashSet<Type>(customTypes ?? Type.EmptyTypes);
+                var version = current?.Version ?? 0;
+                if (current != null && !types.IsSupersetOf(current.Types))
+                {
+                    version++;
+                }
+
+                var config = new ParsingConfig {
+                    CustomTypeProvider = new CustomTypeProvider(types.ToArray(), _reSettings.EnableAssemblyScanning),
                     IsCaseSensitive = _reSettings.IsExpressionCaseSensitive
                 };
-                _cachedParsingConfigCustomTypes = customTypes;
-                _cachedParsingConfig = config;
+                return _parserTypes = new ParserTypes(customTypes, types, version, config);
             }
-            return config;
         }
 
         /// <summary>
@@ -110,14 +131,13 @@ namespace RulesEngine.ExpressionBuilders
         /// is <c>false</c> and the expression cannot be parsed, a constant default value is returned instead of an error.</returns>
         public Expression Parse(string expression, ParameterExpression[] parameters, Type returnType)
         {
-            return Parse(expression, parameters, returnType, out _);
+            return Parse(expression, parameters, returnType, GetParserTypes().Config, out _);
         }
 
         // failedConfig is the config that the expression could not be parsed with, or null when it could be parsed. It ends up
         // in the cache, so the reference is weak: a config that is no longer used takes much more memory than a delegate.
-        private Expression Parse(string expression, ParameterExpression[] parameters, Type returnType, out WeakReference<ParsingConfig> failedConfig)
+        private Expression Parse(string expression, ParameterExpression[] parameters, Type returnType, ParsingConfig config, out WeakReference<ParsingConfig> failedConfig)
         {
-            var config = GetParsingConfig();
             failedConfig = null;
 
             // Instead of immediately returning default values, allow for expression parsing to handle dynamic evaluation.
@@ -177,21 +197,43 @@ namespace RulesEngine.ExpressionBuilders
         {
             if (_compiledDelegateCache == null)
             {
-                return CompileInternal<T>(expression, ruleParams).compiled;
+                return CompileInternal<T>(expression, ruleParams, GetParserTypes().Config).Compiled;
             }
 
-            var cacheKey = CompiledExpressionKey.ForExpression(GetCustomTypesVersion(), expression, ruleParams, typeof(T));
-            var (compiled, failedConfig) = _compiledDelegateCache.GetOrCreate(cacheKey, () => CompileInternal<T>(expression, ruleParams));
+            var types = GetParserTypes();
+            var cacheKey = CompiledExpressionKey.ForExpression(types.Version, expression, ruleParams, typeof(T));
+            var cached = _compiledDelegateCache.GetOrCreate(cacheKey, () => CompileInternal<T>(expression, ruleParams, types.Config));
             // The delegate of an expression that could not be parsed returns a default value. A type that was registered since
             // then may be the one that was missing, so try again when the config is another one.
-            if (failedConfig != null && !(failedConfig.TryGetTarget(out var config) && ReferenceEquals(config, GetParsingConfig())))
+            var failedConfig = cached.FailedConfig;
+            if (failedConfig != null && !(failedConfig.TryGetTarget(out var config) && ReferenceEquals(config, types.Config)))
             {
-                (compiled, _) = _compiledDelegateCache.Set(cacheKey, CompileInternal<T>(expression, ruleParams));
+                var retried = CompileInternal<T>(expression, ruleParams, types.Config);
+                if (retried.FailedConfig == null)
+                {
+                    return _compiledDelegateCache.Set(cacheKey, retried).Compiled;
+                }
+                // Still the same default value. Keep the entry, because the cache remembers every Set for its eviction order.
+                cached.FailedConfig = retried.FailedConfig;
             }
-            return compiled;
+            return cached.Compiled;
         }
 
-        private (Func<object[], T> compiled, WeakReference<ParsingConfig> failedConfig) CompileInternal<T>(string expression, RuleParameter[] ruleParams)
+        private sealed class CompiledExpression<T>
+        {
+            public CompiledExpression(Func<object[], T> compiled, WeakReference<ParsingConfig> failedConfig)
+            {
+                Compiled = compiled;
+                FailedConfig = failedConfig;
+            }
+
+            public Func<object[], T> Compiled { get; }
+
+            /// <summary>The last config that the expression could not be parsed with, or null when it could be parsed.</summary>
+            public WeakReference<ParsingConfig> FailedConfig { get; set; }
+        }
+
+        private CompiledExpression<T> CompileInternal<T>(string expression, RuleParameter[] ruleParams, ParsingConfig config)
         {
             var rtype = typeof(T);
             if (rtype == typeof(object))
@@ -200,14 +242,14 @@ namespace RulesEngine.ExpressionBuilders
             }
             var parameterExpressions = GetParameterExpression(ruleParams).ToArray();
 
-            var e = Parse(expression, parameterExpressions, rtype, out var failedConfig);
+            var e = Parse(expression, parameterExpressions, rtype, config, out var failedConfig);
             if (rtype == null)
             {
                 e = Expression.Convert(e, typeof(T));
             }
             var expressionBody = new List<Expression>() { e };
             var wrappedExpression = WrapExpression<T>(expressionBody, parameterExpressions, new ParameterExpression[] { });
-            return (CompileExpression(wrappedExpression), failedConfig);
+            return new CompiledExpression<T>(CompileExpression(wrappedExpression), failedConfig);
         }
 
         private Func<object[], T> CompileExpression<T>(Expression<Func<object[], T>> expression)
@@ -241,7 +283,7 @@ namespace RulesEngine.ExpressionBuilders
                 return CompileExpression(CreateDictionaryExpression(ruleParams, ruleExpParams));
             }
 
-            var cacheKey = CompiledExpressionKey.ForScopedParams(GetCustomTypesVersion(), ruleParams, ruleExpParams);
+            var cacheKey = CompiledExpressionKey.ForScopedParams(GetParserTypes().Version, ruleParams, ruleExpParams);
             return _compiledDelegateCache.GetOrCreate(
                 cacheKey,
                 () => CompileExpression(CreateDictionaryExpression(ruleParams, ruleExpParams)));
