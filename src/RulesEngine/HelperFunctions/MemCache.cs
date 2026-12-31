@@ -20,11 +20,11 @@ namespace RulesEngine.HelperFunctions
     }
 
 
-    internal class MemCache
+    internal class MemCache<TKey>
     {
         private readonly MemCacheConfig _config;
-        private ConcurrentDictionary<string, (object value, DateTimeOffset expiry)> _cacheDictionary;
-        private ConcurrentQueue<(string key, DateTimeOffset expiry)> _cacheEvictionQueue;
+        private ConcurrentDictionary<TKey, (object value, DateTimeOffset expiry)> _cacheDictionary;
+        private ConcurrentQueue<(TKey key, DateTimeOffset expiry)> _cacheEvictionQueue;
 
         public MemCache(MemCacheConfig config)
         {
@@ -33,11 +33,11 @@ namespace RulesEngine.HelperFunctions
                 config = new MemCacheConfig();
             }
             _config = config;
-            _cacheDictionary = new ConcurrentDictionary<string, (object value, DateTimeOffset expiry)>();
-            _cacheEvictionQueue = new ConcurrentQueue<(string key, DateTimeOffset expiry)>();
+            _cacheDictionary = new ConcurrentDictionary<TKey, (object value, DateTimeOffset expiry)>();
+            _cacheEvictionQueue = new ConcurrentQueue<(TKey key, DateTimeOffset expiry)>();
         }
 
-        public bool TryGetValue<T>(string key,out T value)
+        public bool TryGetValue<T>(TKey key,out T value)
         {
             value = default;
             if (_cacheDictionary.TryGetValue(key, out var cacheItem))
@@ -58,7 +58,7 @@ namespace RulesEngine.HelperFunctions
         }
 
 
-        public T Get<T>(string key)
+        public T Get<T>(TKey key)
         {
             TryGetValue<T>(key, out var value);
             return value;
@@ -69,12 +69,12 @@ namespace RulesEngine.HelperFunctions
         /// Returns all known keys. May return keys for expired data as well
         /// </summary>
         /// <returns></returns>
-        public IEnumerable<string> GetKeys()
+        public IEnumerable<TKey> GetKeys()
         {
             return _cacheDictionary.Keys;
         }
 
-        public T GetOrCreate<T>(string key, Func<T> createFn, DateTimeOffset? expiry = null)
+        public T GetOrCreate<T>(TKey key, Func<T> createFn, DateTimeOffset? expiry = null)
         {
             if(!TryGetValue<T>(key,out var value))
             {
@@ -84,7 +84,7 @@ namespace RulesEngine.HelperFunctions
             return value;
         }
 
-        public T Set<T>(string key, T value, DateTimeOffset? expiry = null)
+        public T Set<T>(TKey key, T value, DateTimeOffset? expiry = null)
         {
             var fixedExpiry = expiry ?? DateTimeOffset.MaxValue;
 
@@ -108,7 +108,7 @@ namespace RulesEngine.HelperFunctions
             return value;
         }
 
-        public void Remove(string key)
+        public void Remove(TKey key)
         {
             _cacheDictionary.TryRemove(key, out _);
         }
@@ -116,7 +116,17 @@ namespace RulesEngine.HelperFunctions
         public void Clear()
         {
             _cacheDictionary.Clear();
-            _cacheEvictionQueue =  new ConcurrentQueue<(string key, DateTimeOffset expiry)>();
+            _cacheEvictionQueue =  new ConcurrentQueue<(TKey key, DateTimeOffset expiry)>();
+        }
+    }
+
+    /// <summary>
+    /// A <see cref="MemCache{TKey}"/> with text as keys.
+    /// </summary>
+    internal class MemCache : MemCache<string>
+    {
+        public MemCache(MemCacheConfig config) : base(config)
+        {
         }
     }
 }
