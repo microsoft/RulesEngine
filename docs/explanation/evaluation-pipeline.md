@@ -4,7 +4,7 @@ This page explains what happens between `AddWorkflow` and the list of `RuleResul
 
 ## Registering a workflow
 
-`AddWorkflow` and `AddOrUpdateWorkflow` validate the workflow and store it together with a timestamp. **Nothing is compiled yet.** Compilation happens the first time a workflow is executed with a particular set of input names and types.
+`AddWorkflow` and `AddOrUpdateWorkflow` validate the workflow and store it together with a version number. **Nothing is compiled yet.** Compilation happens the first time a workflow is executed with a particular set of input names and types.
 
 ## Executing a workflow
 

@@ -4,10 +4,29 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Performance
+- Cached expressions use less memory. Every cache key contained a copy of the full name of each input type, which is hundreds of characters long for a nested generic type. The keys now refer to these names instead of copying them.
+
+### Fixes
+- `LocalParams` and `GlobalParams` with different expressions no longer share a cached delegate, which silently gave a rule the value of another rule's or workflow's param. This happened when the expressions differed only in the class of a static method (`ExtA.Limit(x)` and `ExtB.Limit(x)`), the type of a numeric or enum constant, or quotes inside a string. When a type is removed from the `ReSettings.CustomTypes` of a `RuleExpressionParser` or replaced, expressions are compiled again instead of using the delegates of the previous types. Regression in 6.0.1 (#727).
+- With `EnableExceptionAsErrorMessageForRuleExpressionParsing` set to `false`, the default value of an expression that could not be parsed is no longer taken from the cache after more types are registered. It is parsed again when another workflow or an `OutputExpression` uses it. Rules that are already compiled keep the default value until their workflow is updated.
+
+## [6.1.0]
+
 ### Features
 - New `ReSettings.EnableAssemblyScanning` (default `true`). Set to `false` to opt out of scanning every AppDomain assembly for `[DynamicLinqType]`-marked types during rule expression parsing. When disabled, only the explicitly supplied `CustomTypes` (plus auto-registered input types) are available in expressions, avoiding the scan cost. Preserves existing behavior by default (#749).
 
+### Performance
+- Evaluating compiled rules is faster. Workflows with about 100 rules are about 3 to 4 times faster and allocate about 55% to 75% less memory, or about 1.8 times faster with 40% less memory if you read `Inputs` of every result. Workflows with one rule are about 1.3 to 2 times faster. `RuleResultTree.Inputs` is now built when it is first read instead of for every rule, and `RuleParameter.ParameterExpression` is only created when a rule is compiled.
+- Formatting `ErrorMessage` placeholders serializes each input once per call instead of once per placeholder of every failed rule (100 failed rules with two placeholders each: 1.5 ms to 0.04 ms).
+- `ExpandoObject` and dictionary inputs are converted to typed objects with less reflection, about 1.5 to 2 times faster.
+- Each loaded assembly is scanned for `[DynamicLinqType]` once per process instead of every time a new input type is registered, which saves about 1 ms for every new input shape. Assemblies with types that can't be loaded are still scanned every time, because those types may load later.
+- Simultaneous first calls of a workflow share one compilation instead of each compiling all of its rules. If it throws, the waiting calls compile again and throw their own exception.
+
 ### Fixes
+- A workflow that is updated, or removed and added again, while its previous version is being compiled is no longer ignored. The compiled rules of the previous version were stored as up to date and stayed in use until the next update. The compiled rules of a workflow that is removed while it is being compiled no longer stay in memory either.
+- Calls no longer fail when other calls fill the cache of compiled rules (`CacheConfig.SizeLimit`, 1000 entries by default) at the same time. `ExecuteAllRulesAsync` could throw a `NullReferenceException`, and `ExecuteActionWorkflowAsync` could wrongly report that the workflow "does not contain any rule named" the requested rule.
+- A call runs one version of a workflow. If the workflow was updated during the call, rules of one version could run with the `GlobalParams` of another.
 - `AutoRegisterInputType` no longer replaces `ReSettings.CustomTypes` with a new array on every workflow registration when no new types were discovered. The unconditional reassignment broke the `ReferenceEquals` cache in `RuleExpressionParser`, forcing a fresh `CustomTypeProvider` (and assembly scan) each time workflows were added (#749).
 - Workflows that use `WorkflowsToInject` no longer mutate the cached `Workflow.Rules` in place when they are resolved, which duplicated injected rules and threw "An item with the same key has already been added" on later executions. Circular `WorkflowsToInject` references now throw `InvalidOperationException` instead of overflowing the stack (#755).
 - Compiled-rule cache keys now use the full type name of each input, so inputs such as `List<int>` and `List<string>`, or same-named types in different scopes, no longer share (and break) a cached compiled rule (#756).
@@ -15,9 +34,7 @@ All notable changes to this project will be documented in this file.
 - `RemoveWorkflow` no longer evicts compiled rules of other workflows whose name starts with the removed name (for example removing `A` while `A-B` exists), and a workflow update that removes or breaks its `GlobalParams` no longer keeps running the previous version's compiled globals (#758).
 - Nested rule `Operator` values are parsed case-insensitively at compile time, matching the validator, so `and`, `andalso`, `or` and `orelse` evaluate their child rules (#759).
 - The `EvaluateRule` action no longer fails when the target workflow declares `GlobalParams`. Forwarded values with the same name as one of the target workflow's own global parameters are dropped, because the target recomputes them (#626, #760).
-- `LocalParams` and `GlobalParams` with different expressions no longer share a cached delegate, which silently gave a rule the value of another rule's or workflow's param. This happened when the expressions differed only in the class of a static method (`ExtA.Limit(x)` and `ExtB.Limit(x)`), the type of a numeric or enum constant, or quotes inside a string. When a type is removed from the `ReSettings.CustomTypes` of a `RuleExpressionParser` or replaced, expressions are compiled again instead of using the delegates of the previous types. Regression in 6.0.1 (#727).
-- With `EnableExceptionAsErrorMessageForRuleExpressionParsing` set to `false`, the default value of an expression that could not be parsed is no longer taken from the cache after more types are registered. It is parsed again when another workflow or an `OutputExpression` uses it. Rules that are already compiled keep the default value until their workflow is updated.
-- Cached expressions use less memory. Every cache key contained a copy of the full name of each input type, which is hundreds of characters long for a nested generic type. The keys now refer to these names instead of copying them.
+- Improved rule expression validation and type registration in nested rule evaluations (#804).
 
 ## [6.0.1]
 
